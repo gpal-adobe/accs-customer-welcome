@@ -1,0 +1,37 @@
+# Local credentials and workspace exports
+.env
+.env.*
+!.env.template
+.aio
+.aio.*
+.wskprops
+.wskdebug.props.tmp
+.aws.tmp.creds.json
+workspace.json
+workspace-*.json
+*credentials*.json
+runtime-auth*
+runtime_auth*
+secrets.yaml
+secrets.yml
+.secrets/
+credentials/
+*.pem
+*.key
+
+# Dependencies and generated output
+node_modules/
+jspm_packages/
+build/
+dist/
+.generated/
+.manifest-dist.yml
+coverage/
+.nyc_output/
+*.tsbuildinfo
+
+# Local caches and logs
+.cache/
+logs/
+*.log
+.DS_Store
