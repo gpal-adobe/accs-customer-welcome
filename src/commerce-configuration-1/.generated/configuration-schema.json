@@ -1,0 +1,9 @@
+[
+  {
+    "default": "https://aisenseapi.com/services/v1/webhook_capture",
+    "description": "HTTPS capture endpoint for allowlisted synthetic lab accounts only.",
+    "label": "Welcome capture URL",
+    "name": "welcome_webhook_url",
+    "type": "url"
+  }
+]

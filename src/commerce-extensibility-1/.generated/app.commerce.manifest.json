@@ -1,0 +1,54 @@
+{
+  "businessConfig": {
+    "schema": [
+      {
+        "default": "https://aisenseapi.com/services/v1/webhook_capture",
+        "description": "HTTPS capture endpoint for allowlisted synthetic lab accounts only.",
+        "label": "Welcome capture URL",
+        "name": "welcome_webhook_url",
+        "type": "url"
+      }
+    ]
+  },
+  "eventing": {
+    "commerce": [
+      {
+        "events": [
+          {
+            "description": "Best-effort customer save event, timestamp equality is not a guaranteed creation signal.",
+            "env": [
+              "saas"
+            ],
+            "fields": [
+              {
+                "name": "email"
+              },
+              {
+                "name": "created_at"
+              },
+              {
+                "name": "updated_at"
+              }
+            ],
+            "label": "Customer Saved",
+            "name": "observer.customer_save_commit_after",
+            "runtimeActions": [
+              "welcome-app/notify-new-customer"
+            ]
+          }
+        ],
+        "provider": {
+          "description": "Best-effort customer save notification for synthetic lab accounts.",
+          "label": "Customer Welcome Events"
+        }
+      }
+    ]
+  },
+  "metadata": {
+    "description": "Reacts to heuristically-detected new customer accounts across storefront, Admin, and REST and simulates notifying a configurable external welcome capture service for allowlisted synthetic lab emails only.",
+    "displayName": "Customer Welcome Notifier",
+    "id": "customer-welcome-notifier",
+    "upgradeMode": "manual",
+    "version": "1.2.1"
+  }
+}

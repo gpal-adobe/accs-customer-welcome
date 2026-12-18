@@ -1,0 +1,16 @@
+// Validate only extracted event fields; metadata and configuration are not eligibility inputs.
+export function validate(params) {
+  const value = params?.data?.value;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return { ok: false, error: 'invalid_event_payload' };
+  }
+  if (typeof value.email !== 'string' || !value.email.trim()) {
+    return { ok: false, error: 'invalid_email' };
+  }
+  for (const field of ['created_at', 'updated_at']) {
+    if (typeof value[field] !== 'string' || !value[field].trim() || !Number.isFinite(Date.parse(value[field]))) {
+      return { ok: false, error: `invalid_${field}` };
+    }
+  }
+  return { ok: true, value: { email: value.email.trim(), created_at: value.created_at, updated_at: value.updated_at } };
+}
