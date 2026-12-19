@@ -60,6 +60,52 @@ const protectedEnvironment = {
 };
 const sha = 'a'.repeat(40);
 
+test('deployment supplies the IMS org separately from the numeric Console org', () => {
+  for (const [file, suffix] of [['deploy_stage.yml', 'STAGE'], ['deploy_prod.yml', 'PROD']]) {
+    const workflow = readFileSync(`.github/workflows/${file}`, 'utf8');
+    const deploy = workflow.split('      - name: Deploy\n')[1];
+    assert.ok(deploy.includes(`AIO_PROJECT_ORG_ID: \${{ secrets.AIO_PROJECT_ORG_ID_${suffix} }}`));
+    assert.ok(deploy.includes(`AIO_PROJECT_ORG_IMS__ORG__ID: \${{ secrets.IMSORGID_${suffix} }}`));
+    assert.doesNotMatch(workflow, /AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK/);
+    if (suffix === 'STAGE') {
+      assert.match(workflow, /config\.get\("project\.org\.ims_org_id"\) !== expected/);
+      assert.ok(workflow.indexOf('      - name: Verify Stage project IMS organization')
+        < workflow.indexOf('      - name: Deploy\n'));
+    } else assert.match(workflow, /if: \$\{\{ false \}\}/);
+  }
+});
+
+test('published AIO config resolves escaped IMS-org env mapping and the actual preflight denies mismatches', () => {
+  const script = 'const config = require("@adobe/aio-lib-core-config"); process.stdout.write(JSON.stringify(config.get("project.org", "env")));';
+  const env = { AIO_PROJECT_ORG_ID: '123' };
+  const original = spawnSync(process.execPath, ['-e', script], { env, encoding: 'utf8' });
+  assert.equal(original.status, 0);
+  assert.deepEqual(JSON.parse(original.stdout), { id: '123' });
+  const fixed = spawnSync(process.execPath, ['-e', script], {
+    env: { ...env, AIO_PROJECT_ORG_IMS__ORG__ID: 'test-org@AdobeOrg' }, encoding: 'utf8',
+  });
+  assert.equal(fixed.status, 0);
+  assert.deepEqual(JSON.parse(fixed.stdout), { id: '123', ims_org_id: 'test-org@AdobeOrg' });
+  const workflow = readFileSync('.github/workflows/deploy_stage.yml', 'utf8');
+  const command = workflow.match(/node -e '(const config = require\("@adobe\/aio-lib-core-config"\); const expected = .*?)'/)?.[1];
+  assert.ok(command);
+  for (const [actual, expected, status] of [
+    ['test-org@AdobeOrg', 'test-org@AdobeOrg', 0],
+    ['other-org@AdobeOrg', 'test-org@AdobeOrg', 1],
+    ['', 'test-org@AdobeOrg', 1], ['test-org@AdobeOrg', '', 1],
+  ]) {
+    const result = spawnSync(process.execPath, ['-e', command], {
+      env: { AIO_PROJECT_ORG_IMS__ORG__ID: actual, WELCOME_IMS_ORG_ID: expected },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, status);
+    if (status) {
+      assert.match(result.stderr, /does not match the approved Stage organization/);
+      assert.equal(result.stdout, '');
+    } else assert.match(result.stdout, /Stage project IMS organization verified/);
+  }
+});
+
 test('reviewer gate accepts only enforced, non-bypassable review', () => {
   assert.doesNotThrow(() => verifyEnvironment(protectedEnvironment));
   for (const environment of [

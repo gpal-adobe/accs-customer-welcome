@@ -116,6 +116,12 @@ jobs:
         run: node scripts/ci-gates.mjs Stage
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Verify Stage project IMS organization before deployment
+        run: |
+          node -e 'const config = require("@adobe/aio-lib-core-config"); const expected = process.env.WELCOME_IMS_ORG_ID; if (!expected || config.get("project.org.ims_org_id") !== expected) throw new Error("AIO project IMS organization does not match the approved Stage organization"); console.log("Stage project IMS organization verified");'
+        env:
+          AIO_PROJECT_ORG_IMS__ORG__ID: ${{ secrets.IMSORGID_STAGE }}
+          WELCOME_IMS_ORG_ID: ${{ vars.WELCOME_IMS_ORG_ID }}
       - name: Deploy
         uses: adobe/aio-apps-action@4.1.0
         env:
@@ -133,6 +139,7 @@ jobs:
           AIO_PROJECT_ID: ${{ secrets.AIO_PROJECT_ID_STAGE }}
           AIO_PROJECT_NAME: ${{ secrets.AIO_PROJECT_NAME_STAGE }}
           AIO_PROJECT_ORG_ID: ${{ secrets.AIO_PROJECT_ORG_ID_STAGE }}
+          AIO_PROJECT_ORG_IMS__ORG__ID: ${{ secrets.IMSORGID_STAGE }}
           AIO_PROJECT_WORKSPACE_ID: ${{ secrets.AIO_PROJECT_WORKSPACE_ID_STAGE }}
           AIO_PROJECT_WORKSPACE_NAME: ${{ secrets.AIO_PROJECT_WORKSPACE_NAME_STAGE }}
           AIO_PROJECT_WORKSPACE_DETAILS_SERVICES: ${{ secrets.AIO_PROJECT_WORKSPACE_DETAILS_SERVICES_STAGE }}
