@@ -1,0 +1,73 @@
+# Customer Welcome Notifier
+
+Synthetic-only Adobe Commerce SaaS lab app. Lab 10 changes are local and
+**not deployed**; the installed Stage app is still the Lab 9 baseline.
+Never send real shopper data to the public capture service.
+
+## Local checks
+
+Use Node 24 and install this app independently:
+
+```sh
+npm ci
+npm run typecheck
+npm test
+npx --no-install aio app test
+npm run build
+node --test test/ci/*.node.mjs
+node scripts/ci-secret-scan.mjs
+node scripts/ci-generated-artifacts.mjs
+```
+
+`npm run build` uses the pinned local CLI, not an arbitrary global version.
+The official AIO test hooks run Vitest from the app root with `NODE_ENV=test`.
+Unit/UI tests mock external services and never contact Commerce or the capture
+service. Tests create an ignored empty UI config when run before a build;
+AIO replaces it with workspace-specific action URLs during the build.
+A build without workspace credentials verifies bundling only, not usable
+deployed URLs. Do not copy its placeholder URL to workbook Environment.
+
+## Configuration and installation
+
+[.env.template](./.env.template) lists deploy-time inputs. Keep values in protected
+configuration, not Git. Managed IMS credentials come from the Runtime annotation;
+do not add service credentials to the browser. The HMAC secret must be stable,
+at least 32 bytes, and must never rotate without a fence-preserving migration.
+The business configuration retains the existing configurable HTTPS capture URL.
+
+Delivery is **disabled by default**. Before enabling it through a reviewer-gated
+Stage rollout:
+
+1. Inspect existing workspace database provisioning; the source declares `amer`
+   for Database and State. Never delete or move an existing database to resolve
+   a mismatch.
+2. Deploy/install the new version through the protected workflow. Installation
+   runs the custom history-index setup and fails on a conflicting index.
+3. Verify the signature-validated private event route and actual binding of the
+   stable event ID, provider/code and subscribed customer `id`. The source uses
+   only the explicit `__ow_headers` contract, not guessed fallback paths.
+4. Verify the Admin menu ACL and customer-management ACL with an allowed user
+   and a denied user; direct history requests must also enforce authorization.
+5. Under separately approved synthetic test scope, verify creation, duplicate/
+   concurrent redelivery, uncertain outcomes, storage outage and reconciliation.
+   Capture IDs are restricted operational data and must not enter logs.
+
+There is **no automatic resend or replay button**. A durable per-customer claim
+suppresses a second welcome even for a distinct same-timestamp event. After any
+uncertain POST, an authorized operator must reconcile externally before any
+separately approved action. State expires after 30 days; database fences/history
+do not automatically expire. Define retention/deletion/tombstone policy before
+production. Do not delete fences to force a test resend.
+
+## Release status
+
+GitHub rejects required-reviewer protection for this private repository's current
+billing plan. No environment secrets were uploaded and no deployment/rollback
+was attempted. CI fails closed without the required reviewer rule; Production
+is disabled. Do not bypass this gate with an unprotected or local deploy.
+Dependency audit advisories remain open, including development-only CLI
+dependencies; successful tests/build do not establish production readiness.
+
+See [CI and release controls](./.github/CI.md),
+[requirements](./REQUIREMENTS.md), [architecture](./ARCHITECTURE.md) and
+[data/retry policy](./DATA_BOUNDARY.md).

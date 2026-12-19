@@ -32,6 +32,8 @@ coverage/
 
 # Local caches and logs
 .cache/
+.parcel-cache/
+src/commerce-backend-ui-2/web-src/src/config.json
 logs/
 *.log
 .DS_Store
