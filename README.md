@@ -1,7 +1,8 @@
 # Customer Welcome Notifier
 
-Synthetic-only Adobe Commerce SaaS lab app. Lab 10 changes are local and
-**not deployed**; the installed Stage app is still the Lab 9 baseline.
+Synthetic-only Adobe Commerce SaaS lab app. The reviewed Lab 10 build deployed to
+Stage; the manual installed-app upgrade failed at history-index setup and is
+not yet verified complete. This branch fixes that setup failure.
 Never send real shopper data to the public capture service.
 
 ## Local checks
@@ -43,6 +44,11 @@ Stage rollout:
    a mismatch.
 2. Deploy/install the new version through the protected workflow. Installation
    runs the custom history-index setup and fails on a conflicting index.
+   Keep upgrade mode manual and apply the pending plan in Commerce App Management.
+   The built-in `_id_` indexes already enforce uniqueness: setup must not supply
+   `unique: true` for them. The history lookup index remains
+   `customerKey: 1, eventAt: -1, _id: -1`. Setup failures log only the fixed
+   phase/category and a valid HTTP status, never raw errors or credentials.
 3. Verify the signature-validated private event route and actual binding of the
    stable event ID, provider/code and subscribed customer `id`. The source uses
    only the explicit `__ow_headers` contract, not guessed fallback paths.
@@ -65,8 +71,8 @@ The owner changed the repository to public and explicitly approved solo manual
 Stage approval: `gpal-adobe` is the required reviewer, self-review is permitted,
 and administrator bypass must stay disabled. This lab-only exception is not
 independent review. The Stage policy must be present on the trusted base; jobs
-still wait for manual approval and valid app inputs. No deployment/rollback was
-attempted. CI fails closed without the required reviewer rule; Production
+still wait for manual approval and valid app inputs. Stage deployment succeeded;
+installation verification and rollback remain pending. CI fails closed without the required reviewer rule; Production
 remains disabled and requires independent approval if ever enabled. Do not bypass
 these gates with an unprotected or local deploy.
 Dependency audit advisories remain open, including development-only CLI
