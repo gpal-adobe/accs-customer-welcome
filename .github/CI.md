@@ -85,6 +85,23 @@ preflight nor credential-free/fork validation receives app secrets/variables.
 GitHub names alone do not prove credential validity; no live authentication is
 performed by local configuration tests.
 
+The post-deploy App Management upgrade hook reads `project.org.ims_org_id` for
+its `x-org-id` request header. This is **not** the numeric Console org ID supplied
+by `AIO_PROJECT_ORG_ID`. Deployment maps the existing `IMSORGID_STAGE` to
+`AIO_PROJECT_ORG_IMS__ORG__ID`: AIO config turns single underscores into path
+separators and double underscores into literal underscores. A pre-deploy check
+compares the resolved IMS org to the already validated `WELCOME_IMS_ORG_ID`
+without printing values. Production carries the equivalent mapping but remains
+unconditionally disabled. Never skip the upgrade hook to hide an org mismatch.
+
+Stage's OAuth scope list must include `adobeio.abdata.read`,
+`adobeio.abdata.write`, and `adobeio.abdata.manage` for Database Storage, in addition
+to the credential's other required scopes. Use comma-separated identifiers for
+`oauth_sts`, not a JSON array. The credential must already have App Builder Data
+Services and I/O Management API access; requested scopes do not grant missing
+access. A failed post-deploy hook can leave Runtime actions/web assets updated;
+do not equate its failure with no deployment or blindly delete storage.
+
 The initial PR's trusted-base preflight intentionally stops with an explicit
 bootstrap message if main does not yet contain the gate helper. It never switches
 to executing a PR-controlled helper with credentials to make the check green.
