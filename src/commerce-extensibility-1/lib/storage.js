@@ -121,15 +121,27 @@ export function deliveryStore(db, state) {
 
 /** @param {libDb.DbClient} db */
 export async function setupIndexes(db) {
-  /** @type {[string, Record<string, 1 | -1>, {name: string, unique?: boolean}][]} */
+  /** @type {[string, Record<string, 1 | -1>, {name: string}][]} */
   const definitions = [
-    [COLLECTIONS.claims, { _id: 1 }, { name: '_id_', unique: true }],
-    [COLLECTIONS.history, { _id: 1 }, { name: '_id_', unique: true }],
-    [COLLECTIONS.outcomes, { _id: 1 }, { name: '_id_', unique: true }],
+    // MongoDB's built-in _id index is already unique and rejects unique as an option.
+    [COLLECTIONS.claims, { _id: 1 }, { name: '_id_' }],
+    [COLLECTIONS.history, { _id: 1 }, { name: '_id_' }],
+    [COLLECTIONS.outcomes, { _id: 1 }, { name: '_id_' }],
     [COLLECTIONS.history, { customerKey: 1, eventAt: -1, _id: -1 }, { name: 'customer_event_desc' }],
   ];
   for (const [name, keys, options] of definitions) {
     const collection = db.collection(name);
     await collection.createIndex(keys, options);
   }
+}
+
+/** @param {unknown} error @param {'database_open' | 'index_setup' | 'database_close'} phase */
+export function storageFailureDetails(error, phase) {
+  const httpStatusCode = typeof error === 'object' && error !== null &&
+    'httpStatusCode' in error ? error.httpStatusCode : undefined;
+  return {
+    phase, errorCategory: 'storage_failure',
+    ...(typeof httpStatusCode === 'number' && Number.isInteger(httpStatusCode) &&
+      httpStatusCode >= 100 && httpStatusCode <= 599 ? { httpStatusCode } : {}),
+  };
 }

@@ -6,11 +6,14 @@ SaaS, App Builder Runtime Node 26, existing six-stage notifier. The Checkout
 Starter Kit is a pattern reference; runtime imports stay inside this app or use
 published Adobe packages. No code imports a sibling checkout app.
 
-The local implementation adds storage and UI but does not deploy. A deployment
+The reviewed Lab 10 build deployed to Stage, but its manual installed-app upgrade
+failed at history-index setup. The setup fix must still pass the protected release
+flow and installation verification. A deployment
 must explicitly set `WELCOME_DELIVERY_ENABLED=true` only after verifying the
 signature-validated event path and `__ow_headers` mapping described below.
 Default disabled is a deliberate fail-closed rollout change, not a legacy-send
-fallback. Production remains disabled. No database is provisioned by this task.
+fallback. Production remains disabled. The Stage deployment provisioned Database
+in `amer`; setup verification created only the declared indexes, not customer data.
 
 ## Identity and invocation
 
@@ -32,8 +35,8 @@ can defeat deduplication. No automatic expiry/deletion of fences is allowed.
 ## Storage and failure contract
 
 Use explicit `amer` throughout the manifest and clients, matching the North
-American SaaS deployment for this synthetic lab. This is a local design choice,
-not evidence of an existing database's region; inspect existing provisioning
+American SaaS deployment for this synthetic lab. The Stage Database and corrected
+index setup were verified in this region; inspect existing provisioning
 before deployment, never delete/move a workspace database automatically.
 
 Database collections:
@@ -85,6 +88,9 @@ when the menu ACL hides the view.
 ## Setup, tests and release
 
 A custom installation step and private setup action create all required indexes.
+The built-in `_id_` indexes enforce uniqueness without a `unique` option; adding
+that option is rejected by the Database service. Both setup entrypoints log a
+fixed failure phase/category and an optional bounded HTTP status, not raw errors.
 The database service must accept their exact definitions; index conflicts and
 missing configuration are fatal. Every database-opening action receives
 `include-ims-credentials: true`; database provisioning is declarative but never
