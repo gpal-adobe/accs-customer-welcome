@@ -1,4 +1,5 @@
-// Validate only extracted event fields; metadata and configuration are not eligibility inputs.
+import { customerId } from '../../lib/identity.js';
+
 export function validate(params) {
   const value = params?.data?.value;
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -12,5 +13,10 @@ export function validate(params) {
       return { ok: false, error: `invalid_${field}` };
     }
   }
-  return { ok: true, value: { email: value.email.trim(), created_at: value.created_at, updated_at: value.updated_at } };
+  try {
+    customerId(value.id);
+  } catch {
+    return { ok: false, error: 'invalid_customer_id' };
+  }
+  return { ok: true, value: { id: value.id, email: value.email.trim(), created_at: value.created_at, updated_at: value.updated_at } };
 }

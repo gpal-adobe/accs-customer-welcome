@@ -1,5 +1,6 @@
 # The [pre-app-build] hooks are auto-generated. Do not remove or manually edit.
 hooks:
+  test: NODE_ENV=test npm test
   pre-app-build: EXTENSION=configuration/1 npx aio-commerce-lib-app hooks pre-app-build
 
 operations:

@@ -1,0 +1,142 @@
+name: AIO App Stage
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Validation is credential-free. The API preflight MUST succeed before GitHub can
+# enter Stage (referencing an absent environment directly could create it).
+# Missing/unsupported protection, 401/403/404/422 and network errors all block.
+jobs:
+  validate:
+    uses: ./.github/workflows/ci-validate.yml
+
+  stage-protection:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify existing Stage required reviewers via read-only API
+        run: node scripts/ci-gates.mjs Stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  deploy:
+    name: Deploy to Stage
+    needs: [validate, stage-protection]
+    environment: Stage
+    concurrency:
+      group: customer-welcome-Stage
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Recheck reviewers immediately before credential-bearing operations
+        run: node scripts/ci-gates.mjs Stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: npm ci
+      - name: Validate Stage app inputs without printing values
+        run: node scripts/ci-stage-inputs.mjs
+        env:
+          AIO_RUNTIME_NAMESPACE: ${{ secrets.AIO_RUNTIME_NAMESPACE_STAGE }}
+          AIO_COMMERCE_CONFIG_ENCRYPTION_KEY: ${{ secrets.AIO_COMMERCE_CONFIG_ENCRYPTION_KEY }}
+          WELCOME_KEY_SECRET: ${{ secrets.WELCOME_KEY_SECRET }}
+          WELCOME_TENANT: ${{ vars.WELCOME_TENANT }}
+          WELCOME_IMS_ORG_ID: ${{ vars.WELCOME_IMS_ORG_ID }}
+          WELCOME_DELIVERY_ENABLED: ${{ vars.WELCOME_DELIVERY_ENABLED || 'false' }}
+          WELCOME_EVENT_PROVIDER: ${{ vars.WELCOME_EVENT_PROVIDER }}
+          WELCOME_EVENT_CODE: ${{ vars.WELCOME_EVENT_CODE }}
+          LOG_LEVEL: ${{ vars.LOG_LEVEL || 'info' }}
+      - uses: adobe/aio-cli-setup-action@1.3.0
+        with:
+          os: ubuntu-latest
+          version: 11.x.x
+      - name: Prefer locked project CLI and verify Node 24
+        # apps-action build/deploy inherit this PATH; use the local Parcel override.
+        run: |
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+          export PATH="$GITHUB_WORKSPACE/node_modules/.bin:$PATH"
+          test "$(command -v aio)" = "$GITHUB_WORKSPACE/node_modules/.bin/aio"
+          node -e 'if (Number(process.versions.node.split(".")[0]) !== 24) throw new Error("Node 24 is required"); if (Number(require("./node_modules/@adobe/aio-cli/package.json").version.split(".")[0]) < 12) throw new Error("Project CLI 12+ is required");'
+          aio --version
+      - name: Stage OAuth
+        uses: adobe/aio-apps-action@4.1.0
+        with:
+          os: ubuntu-latest
+          command: oauth_sts
+          CLIENTID: ${{ secrets.CLIENTID_STAGE }}
+          CLIENTSECRET: ${{ secrets.CLIENTSECRET_STAGE }}
+          TECHNICALACCOUNTID: ${{ secrets.TECHNICALACCID_STAGE }}
+          TECHNICALACCOUNTEMAIL: ${{ secrets.TECHNICALACCEMAIL_STAGE }}
+          IMSORGID: ${{ secrets.IMSORGID_STAGE }}
+          SCOPES: ${{ secrets.SCOPES_STAGE }}
+      - name: Build
+        uses: adobe/aio-apps-action@4.1.0
+        env:
+          AIO_RUNTIME_NAMESPACE: ${{ secrets.AIO_RUNTIME_NAMESPACE_STAGE }}
+          AIO_COMMERCE_CONFIG_ENCRYPTION_KEY: ${{ secrets.AIO_COMMERCE_CONFIG_ENCRYPTION_KEY }}
+          WELCOME_KEY_SECRET: ${{ secrets.WELCOME_KEY_SECRET }}
+          LAB_CUSTOMER_ALLOWLIST: ${{ secrets.LAB_CUSTOMER_ALLOWLIST }}
+          WELCOME_TENANT: ${{ vars.WELCOME_TENANT }}
+          WELCOME_IMS_ORG_ID: ${{ vars.WELCOME_IMS_ORG_ID }}
+          WELCOME_DELIVERY_ENABLED: ${{ vars.WELCOME_DELIVERY_ENABLED || 'false' }}
+          WELCOME_EVENT_PROVIDER: ${{ vars.WELCOME_EVENT_PROVIDER }}
+          WELCOME_EVENT_CODE: ${{ vars.WELCOME_EVENT_CODE }}
+          LOG_LEVEL: ${{ vars.LOG_LEVEL || 'info' }}
+        with:
+          os: ubuntu-latest
+          command: build
+      - name: Test through Vitest hooks
+        # apps-action@4.1.0 command:test installs global Jest, bypassing CLI hooks.
+        run: aio app test
+      - name: Recheck reviewer protections before deploy
+        run: node scripts/ci-gates.mjs Stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Deploy
+        uses: adobe/aio-apps-action@4.1.0
+        env:
+          AIO_RUNTIME_NAMESPACE: ${{ secrets.AIO_RUNTIME_NAMESPACE_STAGE }}
+          AIO_COMMERCE_CONFIG_ENCRYPTION_KEY: ${{ secrets.AIO_COMMERCE_CONFIG_ENCRYPTION_KEY }}
+          WELCOME_KEY_SECRET: ${{ secrets.WELCOME_KEY_SECRET }}
+          LAB_CUSTOMER_ALLOWLIST: ${{ secrets.LAB_CUSTOMER_ALLOWLIST }}
+          WELCOME_TENANT: ${{ vars.WELCOME_TENANT }}
+          WELCOME_IMS_ORG_ID: ${{ vars.WELCOME_IMS_ORG_ID }}
+          WELCOME_DELIVERY_ENABLED: ${{ vars.WELCOME_DELIVERY_ENABLED || 'false' }}
+          WELCOME_EVENT_PROVIDER: ${{ vars.WELCOME_EVENT_PROVIDER }}
+          WELCOME_EVENT_CODE: ${{ vars.WELCOME_EVENT_CODE }}
+          LOG_LEVEL: ${{ vars.LOG_LEVEL || 'info' }}
+          AIO_RUNTIME_AUTH: ${{ secrets.AIO_RUNTIME_AUTH_STAGE }}
+          AIO_PROJECT_ID: ${{ secrets.AIO_PROJECT_ID_STAGE }}
+          AIO_PROJECT_NAME: ${{ secrets.AIO_PROJECT_NAME_STAGE }}
+          AIO_PROJECT_ORG_ID: ${{ secrets.AIO_PROJECT_ORG_ID_STAGE }}
+          AIO_PROJECT_WORKSPACE_ID: ${{ secrets.AIO_PROJECT_WORKSPACE_ID_STAGE }}
+          AIO_PROJECT_WORKSPACE_NAME: ${{ secrets.AIO_PROJECT_WORKSPACE_NAME_STAGE }}
+          AIO_PROJECT_WORKSPACE_DETAILS_SERVICES: ${{ secrets.AIO_PROJECT_WORKSPACE_DETAILS_SERVICES_STAGE }}
+        with:
+          os: ubuntu-latest
+          command: deploy
+          noPublish: true

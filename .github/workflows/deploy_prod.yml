@@ -1,0 +1,103 @@
+name: AIO App Production (disabled)
+
+on:
+  release:
+    types: [released]
+
+permissions:
+  contents: read
+
+# Production is deliberately inert. Evidence/protection checks can only reject;
+# even their success cannot enable the hard-disabled job. Do not remove its
+# unconditional false guard without a separate reviewed production authorization.
+jobs:
+  validate:
+    uses: ./.github/workflows/ci-validate.yml
+
+  production-evidence:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify existing Production reviewers and matching Stage release evidence
+        run: node scripts/ci-gates.mjs Production
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_BODY: ${{ github.event.release.body }}
+          RELEASE_SHA: ${{ github.sha }}
+
+  deploy:
+    name: Deploy to Production (never execute)
+    if: ${{ false }}
+    needs: [validate, production-evidence]
+    environment: Production
+    concurrency:
+      group: customer-welcome-Production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - uses: adobe/aio-cli-setup-action@1.3.0
+        with:
+          os: ubuntu-latest
+          version: 11.x.x
+      - name: Prefer locked project CLI and verify Node 24
+        # Remains unreachable; when reviewed, build/deploy must use local CLI/Parcel.
+        run: |
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+          export PATH="$GITHUB_WORKSPACE/node_modules/.bin:$PATH"
+          test "$(command -v aio)" = "$GITHUB_WORKSPACE/node_modules/.bin/aio"
+          node -e 'if (Number(process.versions.node.split(".")[0]) !== 24) throw new Error("Node 24 is required"); if (Number(require("./node_modules/@adobe/aio-cli/package.json").version.split(".")[0]) < 12) throw new Error("Project CLI 12+ is required");'
+          aio --version
+      - name: Production OAuth
+        uses: adobe/aio-apps-action@4.1.0
+        with:
+          os: ubuntu-latest
+          command: oauth_sts
+          CLIENTID: ${{ secrets.CLIENTID_PROD }}
+          CLIENTSECRET: ${{ secrets.CLIENTSECRET_PROD }}
+          TECHNICALACCOUNTID: ${{ secrets.TECHNICALACCID_PROD }}
+          TECHNICALACCOUNTEMAIL: ${{ secrets.TECHNICALACCEMAIL_PROD }}
+          IMSORGID: ${{ secrets.IMSORGID_PROD }}
+          SCOPES: ${{ secrets.SCOPES_PROD }}
+      - name: Build
+        uses: adobe/aio-apps-action@4.1.0
+        env:
+          AIO_RUNTIME_NAMESPACE: ${{ secrets.AIO_RUNTIME_NAMESPACE_PROD }}
+        with:
+          os: ubuntu-latest
+          command: build
+      - name: Test
+        # apps-action@4.1.0 command:test installs global Jest, bypassing CLI hooks.
+        run: aio app test
+      - name: Deploy
+        uses: adobe/aio-apps-action@4.1.0
+        env:
+          AIO_RUNTIME_NAMESPACE: ${{ secrets.AIO_RUNTIME_NAMESPACE_PROD }}
+          AIO_RUNTIME_AUTH: ${{ secrets.AIO_RUNTIME_AUTH_PROD }}
+          AIO_PROJECT_ID: ${{ secrets.AIO_PROJECT_ID_PROD }}
+          AIO_PROJECT_NAME: ${{ secrets.AIO_PROJECT_NAME_PROD }}
+          AIO_PROJECT_ORG_ID: ${{ secrets.AIO_PROJECT_ORG_ID_PROD }}
+          AIO_PROJECT_WORKSPACE_ID: ${{ secrets.AIO_PROJECT_WORKSPACE_ID_PROD }}
+          AIO_PROJECT_WORKSPACE_NAME: ${{ secrets.AIO_PROJECT_WORKSPACE_NAME_PROD }}
+          AIO_PROJECT_WORKSPACE_DETAILS_SERVICES: ${{ secrets.AIO_PROJECT_WORKSPACE_DETAILS_SERVICES_PROD }}
+        with:
+          os: ubuntu-latest
+          command: deploy
+          noPublish: true

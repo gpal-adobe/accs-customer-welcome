@@ -1,4 +1,6 @@
 extensions:
+  commerce/backend-ui/2:
+    $include: src/commerce-backend-ui-2/ext.config.yaml
   # This extension is required for business configuration. Do not remove.
   commerce/configuration/1:
     $include: src/commerce-configuration-1/ext.config.yaml
@@ -6,3 +8,22 @@ extensions:
   # This extension is required for app management. Do not remove.
   commerce/extensibility/1:
     $include: src/commerce-extensibility-1/ext.config.yaml
+
+application:
+  hooks:
+    test: NODE_ENV=test npm test
+  runtimeManifest:
+    database:
+      auto-provision: true
+      region: amer
+    packages:
+      welcome-storage:
+        actions:
+          setup:
+            function: src/commerce-extensibility-1/actions/setup-history/index.js
+            web: no
+            runtime: nodejs:26
+            inputs:
+              WELCOME_DB_REGION: amer
+            annotations:
+              include-ims-credentials: true

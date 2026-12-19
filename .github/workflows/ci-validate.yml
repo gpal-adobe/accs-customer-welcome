@@ -1,0 +1,70 @@
+name: Credential-free validation
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Scan current files and complete fetched history
+        run: node scripts/ci-secret-scan.mjs
+      - name: Install locked dependencies and generate SDK sources without credentials
+        run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: CI helper tests
+        run: node --test test/ci/*.node.mjs
+      - name: Type checks
+        run: npm run typecheck
+      - name: Verify ignored SDK artifacts against clean source regeneration
+        run: node scripts/ci-generated-artifacts.mjs
+      - name: Set up official Adobe CLI
+        uses: adobe/aio-cli-setup-action@1.3.0
+        with:
+          os: ubuntu-latest
+          version: 11.x.x
+      - name: Prefer locked project CLI and verify Node 24
+        # apps-action build/deploy use @actions/exec with inherited PATH.
+        # CLI 11's global Parcel dependency ignores the project's parser override.
+        run: |
+          echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
+          export PATH="$GITHUB_WORKSPACE/node_modules/.bin:$PATH"
+          test "$(command -v aio)" = "$GITHUB_WORKSPACE/node_modules/.bin/aio"
+          node -e 'if (Number(process.versions.node.split(".")[0]) !== 24) throw new Error("Node 24 is required"); if (Number(require("./node_modules/@adobe/aio-cli/package.json").version.split(".")[0]) < 12) throw new Error("Project CLI 12+ is required");'
+          aio --version
+      - name: Credential-free build
+        uses: adobe/aio-apps-action@4.1.0
+        with:
+          os: ubuntu-latest
+          command: build
+      - name: Exercise aio app test hooks without credentials
+        # apps-action@4.1.0 command:test installs global Jest, bypassing CLI hooks.
+        run: aio app test
+      - name: Write minimal validation evidence
+        run: |
+          node --input-type=module -e '
+            import { writeFileSync } from "node:fs";
+            writeFileSync("ci-evidence.json", JSON.stringify({
+              sha: process.env.GITHUB_SHA, run: process.env.GITHUB_RUN_ID,
+              checks: ["unit", "ci-helpers", "typecheck", "secret-history", "generated", "aio-build", "aio-test"]
+            }));
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validation-evidence
+          path: ci-evidence.json
+          if-no-files-found: error
+          retention-days: 30

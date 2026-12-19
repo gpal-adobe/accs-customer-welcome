@@ -1,5 +1,6 @@
 # The [post-app-deploy, pre-app-build] hooks are auto-generated. Do not remove or manually edit.
 hooks:
+  test: NODE_ENV=test npm test
   post-app-deploy: EXTENSION=extensibility/1 npx aio-commerce-lib-app hooks post-app-deploy
   pre-app-build: EXTENSION=extensibility/1 npx aio-commerce-lib-app hooks pre-app-build
 
@@ -53,5 +54,13 @@ runtimeManifest:
           # Unset or empty LAB_CUSTOMER_ALLOWLIST means zero outbound calls.
           inputs:
             LAB_CUSTOMER_ALLOWLIST: $LAB_CUSTOMER_ALLOWLIST
+            WELCOME_DELIVERY_ENABLED: $WELCOME_DELIVERY_ENABLED
+            WELCOME_DB_REGION: amer
+            WELCOME_KEY_SECRET: $WELCOME_KEY_SECRET
+            WELCOME_TENANT: $WELCOME_TENANT
+            WELCOME_EVENT_PROVIDER: $WELCOME_EVENT_PROVIDER
+            WELCOME_EVENT_CODE: $WELCOME_EVENT_CODE
           annotations:
+            final: true
             require-adobe-auth: false
+            include-ims-credentials: true

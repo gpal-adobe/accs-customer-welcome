@@ -15,9 +15,9 @@ export async function resolveCaptureUrl(params) {
       throw new Error('invalid_configuration');
     }
     return parsed.href;
-  } catch (error) {
+  } catch {
     // The underlying exception can contain configuration values; never emit it.
-    console.error({ phase: 'configuration', errorType: error instanceof Error ? error.name : 'UnknownError' });
+    console.error({ phase: 'configuration', errorCategory: 'configuration_failure' });
     throw new Error('configuration_error');
   }
 }

@@ -6,9 +6,10 @@ Reviewed and approved for the Lab 10 documentation step on 2026-12-18.
 The user selected: **fail closed on uncertain delivery; require manual
 reconciliation; never automatically resend an uncertain attempt**.
 
-This document separates existing behavior from requirements for later
-implementation. It does not certify that the current app implements these
-requirements or is production-ready.
+The original review below records the untouched Lab 9 baseline and approved
+policy. Lab 10 local code now implements the storage/identity/Admin boundary
+described in [Architecture](./ARCHITECTURE.md); it is not deployed or certified
+production-ready. The live Stage app remains the Lab 9 version.
 
 - Platform: Adobe Commerce as a Cloud Service (SaaS).
 - Target: technical project `28gpal`, workspace `Stage`.
@@ -19,7 +20,7 @@ requirements or is production-ready.
 - No storage provisioning, credential transfer, action invocation, customer
   creation, capture request or deployment is part of this step.
 
-## Current behavior
+## Lab 9 baseline behavior (historical)
 
 The [event configuration](./app.commerce.config.ts) subscribes to
 `observer.customer_save_commit_after` with only `email`, `created_at` and
@@ -80,10 +81,11 @@ need separate review before any real customer data is considered.
 
 ## Identity and duplicate-delivery contract
 
-The official SaaS reference documents customer `id` as an integer, but it is
-**not currently subscribed to or validated**. The local starter-kit event-schema
-entry differs from the SaaS reference. Resolve that mismatch and verify the
-tenant field contract before changing subscriptions or implementing a lookup.
+The official SaaS reference documents customer `id` as an integer. It was not
+subscribed to or validated in Lab 9. Lab 10 source now declares/validates it,
+but the live subscription is unchanged. The local starter-kit event-schema
+entry differs from the SaaS reference. Verify the tenant field contract before
+enabling the new delivery path.
 Do not invent an `_isNew` field or treat timestamps as an authoritative signal.
 
 Adobe documents `x-adobe-event-id` as stable across delivery attempts.
@@ -130,9 +132,9 @@ Manual reconciliation means an authorized operator establishes what actually
 happened before any further action. It is not a replay button. This review does
 not authorize a reconciliation request or a resend.
 
-The current sender loses the capture ID when a later step throws. Future
-hardening must retain enough permitted correlation data to reconcile partial
-success without retaining recipient data or leaking raw errors.
+The Lab 9 sender lost the capture ID when a later step threw. Lab 10 retains
+the validated capture ID on an uncertain outcome without retaining recipient
+data or leaking raw errors.
 
 ## Invocation and result boundary
 
@@ -161,35 +163,40 @@ Any future history query must enforce IMS authentication, tenant/org
 authorization, the appropriate operator permission, validated scalar inputs
 and bounded pagination server-side. It must distinguish no history from a
 failed read and must never return PII, secrets or raw events.
-The workbook's later Admin UI SDK implementation is outside this Integration
-Starter Kit scope and requires a separate starter-kit/context decision.
+The user switched to Checkout Starter Kit context before authorizing the local
+Admin UI SDK implementation; no shipping/payment/tax app was repurposed.
 
-## Implementation gaps and next gate
+## Local implementation and remaining live gates
 
-The review is complete; privacy hardening and retry control are **not implemented**.
-In particular:
+Lab 10 now implements versioned tenant/customer/event HMAC identity, a durable
+per-customer unique claim, immutable history receipts/outcomes and a separate
+30-day State projection. A distinct same-timestamp event cannot bypass the
+customer fence. Uncertain attempts never resend automatically; the minimal
+history cannot reconstruct a recipient or authorize replay.
 
-- Stable event/customer identity, an atomic claim, duplicate handling, history
-  persistence and uncertain-outcome handling are absent.
-- Tests contain literal synthetic email addresses, contrary to the new fixture
-  policy. Replace those in a later attributable code change, not in the preserved
-  generated baseline. The previously noted ineffective validator/transformer
-  dummy mocks also remain.
-- Current configuration/sender logs omit payloads and messages, but log dynamic
-  exception names. Replace those with approved fixed categories and test the
-  log/output boundary during hardening.
-- Storage region, retention/cleanup, collection/index design, key management,
-  lifecycle consistency and platform retry behavior are not yet selected or
-  verified. Do not assume State TTL provides database-history retention.
+Tests generate required synthetic addresses in memory instead of persisting
+email literals. Ineffective dummy mocks were replaced with tests of real
+collaborators. Application logs use fixed categories, and history/output fields
+are explicitly whitelisted. The IMS/org/menu/customer-ACL-protected Admin view
+does not retrieve customer records.
 
-Next: agree the storage design and required source/metadata contract, then
-document the implementation requirements and architecture before runtime edits.
-Validate redelivery/concurrency, partial success, post-send storage failure,
-privacy-safe logs/fixtures and explicit query failures before marking those
-later workbook steps complete.
+Region is explicitly `amer`; inspect the existing workspace before provisioning.
+Database receipts, outcomes and fences intentionally have no automatic TTL.
+Production retention/deletion/tombstone migration, key rotation and platform
+retry interpretation still require operational verification. State expiry must
+never make an old welcome eligible again.
 
-No fresh unit tests, build, coverage run or live delivery test was performed for
-this documentation-only review.
+Local unit/UI tests, typecheck, official AIO test hooks and the complete actions/
+frontend build have passed. These use mocked services, not live proof of
+database atomicity, signature/header binding, actual caller ACLs or delivery.
+`WELCOME_DELIVERY_ENABLED` defaults disabled until these are verified through
+the reviewer-gated Stage rollout. The owner made the repository public and
+approved Stage-only solo manual approval, permitting self-review but prohibiting
+administrator bypass. This is not independent review; Production retains that
+requirement and remains disabled. Trusted-base policy, app configuration and live
+verification are still required; deployment/rollback and live smoke/redelivery
+evidence remain unverified. No capture request or customer creation
+was performed by the local implementation task.
 
 ## References
 
