@@ -6,6 +6,49 @@ import test from 'node:test';
 import { githubGet, verifyEnvironment, verifyStageEvidence } from '../../scripts/ci-gates.mjs';
 import { hasSecret, included } from '../../scripts/ci-secret-scan.mjs';
 import { snapshot } from '../../scripts/ci-generated-artifacts.mjs';
+import { verifyStageInputs } from '../../scripts/ci-stage-inputs.mjs';
+
+function stageInputs() {
+  return {
+    WELCOME_KEY_SECRET: 'k'.repeat(32), AIO_COMMERCE_CONFIG_ENCRYPTION_KEY: 'test-managed-key',
+    WELCOME_TENANT: 'YB2M9eRsaCd1kWHW9kkiqa', WELCOME_IMS_ORG_ID: '045013D3664331DC0A495CD5@AdobeOrg',
+    AIO_RUNTIME_NAMESPACE: '3117813-28gpal-stage', WELCOME_DELIVERY_ENABLED: 'false', LOG_LEVEL: 'info',
+  };
+}
+
+test('Stage configuration is explicit, target-bound and keeps initial delivery disabled', () => {
+  assert.doesNotThrow(() => verifyStageInputs(stageInputs()));
+  assert.throws(() => verifyStageInputs({}), /Missing Stage configuration names/);
+  for (const changes of [
+    { WELCOME_KEY_SECRET: 'short' }, { AIO_RUNTIME_NAMESPACE: 'other-stage' },
+    { WELCOME_TENANT: 'other-tenant' }, { WELCOME_IMS_ORG_ID: 'other-org' },
+    { WELCOME_DELIVERY_ENABLED: 'true' }, { WELCOME_DELIVERY_ENABLED: '' },
+    { LOG_LEVEL: 'unbounded' }, { WELCOME_EVENT_PROVIDER: {} }, { WELCOME_EVENT_CODE: 'invalid value' },
+  ]) assert.throws(() => verifyStageInputs({ ...stageInputs(), ...changes }));
+});
+
+test('Stage build and deployment receive app inputs only inside protected jobs', () => {
+  for (const file of ['pr_test.yml', 'deploy_stage.yml']) {
+    const workflow = readFileSync(`.github/workflows/${file}`, 'utf8');
+    const protectedJob = workflow.slice(workflow.indexOf(file === 'pr_test.yml' ? '  trusted-stage-test:' : '  deploy:'));
+    assert.doesNotMatch(workflow.slice(0, workflow.indexOf(protectedJob)), /secrets\./);
+    assert.match(protectedJob, /environment: Stage/);
+    assert.match(protectedJob, /node scripts\/ci-stage-inputs\.mjs/);
+    const operations = file === 'pr_test.yml' ? ['Build'] : ['Build', 'Deploy'];
+    for (const operation of operations) {
+      const step = protectedJob.split(`      - name: ${operation}\n`)[1].split('\n      - name:')[0];
+      for (const name of ['WELCOME_KEY_SECRET', 'AIO_COMMERCE_CONFIG_ENCRYPTION_KEY', 'LAB_CUSTOMER_ALLOWLIST']) {
+        assert.ok(step.includes(`${name}: \${{ secrets.${name} }}`), name);
+      }
+      for (const name of ['WELCOME_TENANT', 'WELCOME_IMS_ORG_ID', 'WELCOME_EVENT_PROVIDER', 'WELCOME_EVENT_CODE']) {
+        assert.ok(step.includes(`${name}: \${{ vars.${name} }}`), name);
+      }
+      assert.match(step, /WELCOME_DELIVERY_ENABLED: \$\{\{ vars\.WELCOME_DELIVERY_ENABLED \|\| 'false' \}\}/);
+    }
+  }
+  const fork = readFileSync('.github/workflows/ci-validate.yml', 'utf8');
+  assert.doesNotMatch(fork, /secrets\.|vars\.|ci-stage-inputs/);
+});
 
 const protectedEnvironment = {
   can_admins_bypass: false,

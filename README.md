@@ -62,8 +62,9 @@ production. Do not delete fences to force a test resend.
 ## Release status
 
 GitHub rejects required-reviewer protection for this private repository's current
-billing plan. No environment secrets were uploaded and no deployment/rollback
-was attempted. CI fails closed without the required reviewer rule; Production
+billing plan. The owner has added Stage configuration, but reviewer rules and
+administrator-bypass prevention are still absent. No deployment/rollback was
+attempted. CI fails closed without the required reviewer rule; Production
 is disabled. Do not bypass this gate with an unprotected or local deploy.
 Dependency audit advisories remain open, including development-only CLI
 dependencies; successful tests/build do not establish production readiness.

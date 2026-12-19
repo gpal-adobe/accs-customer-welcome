@@ -58,6 +58,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - run: npm ci
+      - name: Validate Stage app inputs without printing values
+        run: node scripts/ci-stage-inputs.mjs
+        env:
+          AIO_RUNTIME_NAMESPACE: ${{ secrets.AIO_RUNTIME_NAMESPACE_STAGE }}
+          AIO_COMMERCE_CONFIG_ENCRYPTION_KEY: ${{ secrets.AIO_COMMERCE_CONFIG_ENCRYPTION_KEY }}
+          WELCOME_KEY_SECRET: ${{ secrets.WELCOME_KEY_SECRET }}
+          WELCOME_TENANT: ${{ vars.WELCOME_TENANT }}
+          WELCOME_IMS_ORG_ID: ${{ vars.WELCOME_IMS_ORG_ID }}
+          WELCOME_DELIVERY_ENABLED: ${{ vars.WELCOME_DELIVERY_ENABLED || 'false' }}
+          WELCOME_EVENT_PROVIDER: ${{ vars.WELCOME_EVENT_PROVIDER }}
+          WELCOME_EVENT_CODE: ${{ vars.WELCOME_EVENT_CODE }}
+          LOG_LEVEL: ${{ vars.LOG_LEVEL || 'info' }}
       - uses: adobe/aio-cli-setup-action@1.3.0
         with:
           os: ubuntu-latest
@@ -85,6 +97,15 @@ jobs:
         uses: adobe/aio-apps-action@4.1.0
         env:
           AIO_RUNTIME_NAMESPACE: ${{ secrets.AIO_RUNTIME_NAMESPACE_STAGE }}
+          AIO_COMMERCE_CONFIG_ENCRYPTION_KEY: ${{ secrets.AIO_COMMERCE_CONFIG_ENCRYPTION_KEY }}
+          WELCOME_KEY_SECRET: ${{ secrets.WELCOME_KEY_SECRET }}
+          LAB_CUSTOMER_ALLOWLIST: ${{ secrets.LAB_CUSTOMER_ALLOWLIST }}
+          WELCOME_TENANT: ${{ vars.WELCOME_TENANT }}
+          WELCOME_IMS_ORG_ID: ${{ vars.WELCOME_IMS_ORG_ID }}
+          WELCOME_DELIVERY_ENABLED: ${{ vars.WELCOME_DELIVERY_ENABLED || 'false' }}
+          WELCOME_EVENT_PROVIDER: ${{ vars.WELCOME_EVENT_PROVIDER }}
+          WELCOME_EVENT_CODE: ${{ vars.WELCOME_EVENT_CODE }}
+          LOG_LEVEL: ${{ vars.LOG_LEVEL || 'info' }}
         with:
           os: ubuntu-latest
           command: build
@@ -99,6 +120,15 @@ jobs:
         uses: adobe/aio-apps-action@4.1.0
         env:
           AIO_RUNTIME_NAMESPACE: ${{ secrets.AIO_RUNTIME_NAMESPACE_STAGE }}
+          AIO_COMMERCE_CONFIG_ENCRYPTION_KEY: ${{ secrets.AIO_COMMERCE_CONFIG_ENCRYPTION_KEY }}
+          WELCOME_KEY_SECRET: ${{ secrets.WELCOME_KEY_SECRET }}
+          LAB_CUSTOMER_ALLOWLIST: ${{ secrets.LAB_CUSTOMER_ALLOWLIST }}
+          WELCOME_TENANT: ${{ vars.WELCOME_TENANT }}
+          WELCOME_IMS_ORG_ID: ${{ vars.WELCOME_IMS_ORG_ID }}
+          WELCOME_DELIVERY_ENABLED: ${{ vars.WELCOME_DELIVERY_ENABLED || 'false' }}
+          WELCOME_EVENT_PROVIDER: ${{ vars.WELCOME_EVENT_PROVIDER }}
+          WELCOME_EVENT_CODE: ${{ vars.WELCOME_EVENT_CODE }}
+          LOG_LEVEL: ${{ vars.LOG_LEVEL || 'info' }}
           AIO_RUNTIME_AUTH: ${{ secrets.AIO_RUNTIME_AUTH_STAGE }}
           AIO_PROJECT_ID: ${{ secrets.AIO_PROJECT_ID_STAGE }}
           AIO_PROJECT_NAME: ${{ secrets.AIO_PROJECT_NAME_STAGE }}

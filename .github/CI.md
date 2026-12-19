@@ -43,11 +43,46 @@ The protected job rechecks before receiving OAuth credentials and Stage rechecks
 again before deployment to narrow protection-removal races.
 
 This private repository currently cannot enforce required reviewers (the actual
-reviewer-rule PUT was rejected with billing-related 422). No environments or
-secrets remain. **Stage must remain blocked**; credential-free validation remains
+reviewer-rule PUT was rejected with billing-related 422). The owner has since
+created `Stage` and added configuration, but it has no reviewer rules and permits
+administrator bypass. **Stage must remain blocked**; credential-free validation remains
 usable. Do not add a fallback or treat an API failure as approval. A repository
 administrator can always modify workflow code; branch protection/review of these
 files is an external prerequisite, not something workflow code can enforce.
+
+## Stage configuration wiring
+
+Store credentials in **Stage Environment secrets**, not repository secrets.
+The approved build and deployment steps read:
+
+| Environment secrets | Purpose |
+|---|---|
+| `CLIENTID_STAGE`, `CLIENTSECRET_STAGE`, `TECHNICALACCID_STAGE`, `TECHNICALACCEMAIL_STAGE`, `IMSORGID_STAGE`, `SCOPES_STAGE` | Official Adobe Stage OAuth action inputs |
+| `AIO_RUNTIME_NAMESPACE_STAGE`, `AIO_RUNTIME_AUTH_STAGE` | Stage Runtime target and deployment authentication |
+| `AIO_PROJECT_ID_STAGE`, `AIO_PROJECT_NAME_STAGE`, `AIO_PROJECT_ORG_ID_STAGE`, `AIO_PROJECT_WORKSPACE_ID_STAGE`, `AIO_PROJECT_WORKSPACE_NAME_STAGE`, `AIO_PROJECT_WORKSPACE_DETAILS_SERVICES_STAGE` | Existing Stage workspace metadata |
+| `WELCOME_KEY_SECRET` | Stable HMAC key, at least 32 bytes; never rotate without migrating fences |
+| `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY` | Preserve the existing deployed app's managed encryption key; do not replace it casually |
+| `LAB_CUSTOMER_ALLOWLIST` | Synthetic-only recipient allowlist; empty means no outbound calls |
+
+Environment variables: `WELCOME_TENANT`, `WELCOME_IMS_ORG_ID`,
+`WELCOME_EVENT_PROVIDER`, `WELCOME_EVENT_CODE`, `WELCOME_DELIVERY_ENABLED`,
+`LOG_LEVEL`. The log level defaults to `info`; delivery defaults to `false`.
+Missing provider/code or allowlist may remain empty during the initial disabled
+rollout, but they must be established before any later approved enabling change.
+Do not guess event metadata.
+
+`ci-stage-inputs.mjs` runs only after environment approval and dependency
+installation, before OAuth/build. It reports missing core input **names**, not
+values, verifies the approved namespace/tenant/org, and blocks delivery enabling
+until live verification is separately approved. Build and deploy receive the
+same app input mappings, including the managed encryption key. Neither PR
+preflight nor credential-free/fork validation receives app secrets/variables.
+GitHub names alone do not prove credential validity; no live authentication is
+performed by local configuration tests.
+
+The initial PR's trusted-base preflight intentionally stops with an explicit
+bootstrap message if main does not yet contain the gate helper. It never switches
+to executing a PR-controlled helper with credentials to make the check green.
 
 Production evidence requires `CI-Evidence-Run: <numeric-run-id>` on its own line in
 the release body. The API must identify a successful main-push
