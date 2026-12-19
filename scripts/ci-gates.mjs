@@ -16,12 +16,19 @@ export async function githubGet(path, { token, repository, fetchImpl = fetch }) 
   return response.json();
 }
 
-export function verifyEnvironment(environment) {
+export function verifyEnvironment(environment, name = 'Production') {
+  if (!['Stage', 'Production'].includes(name)) throw new Error('Unknown deployment environment');
   const rules = environment?.protection_rules;
   const reviewers = rules?.find((rule) => rule.type === 'required_reviewers');
-  if (!reviewers?.reviewers?.length || reviewers.prevent_self_review !== true
+  // Owner self-approval is an explicit Stage-only exception for this solo training lab.
+  const selfReviewValid = name === 'Stage'
+    ? typeof reviewers?.prevent_self_review === 'boolean'
+    : reviewers?.prevent_self_review === true;
+  if (!reviewers?.reviewers?.length || !selfReviewValid
     || environment.can_admins_bypass !== false) {
-    throw new Error('Required reviewers, no self-approval, and no administrator bypass are mandatory');
+    throw new Error(name === 'Stage'
+      ? 'Required reviewers, explicit self-review policy, and no administrator bypass are mandatory'
+      : 'Required reviewers, no self-approval, and no administrator bypass are mandatory');
   }
 }
 
@@ -49,12 +56,14 @@ async function main() {
   const options = { token: process.env.GH_TOKEN, repository: process.env.GITHUB_REPOSITORY };
   const environment = process.argv[2];
   if (!['Stage', 'Production'].includes(environment)) throw new Error('Unknown deployment environment');
-  verifyEnvironment(await githubGet(`environments/${environment}`, options));
+  verifyEnvironment(await githubGet(`environments/${environment}`, options), environment);
   if (environment === 'Production') {
     const evidence = process.env.RELEASE_BODY?.match(/^CI-Evidence-Run: ([1-9]\d*)\s*$/m)?.[1];
     await verifyStageEvidence(evidence, process.env.RELEASE_SHA, options);
   }
-  console.log(`${environment} reviewer protections${environment === 'Production' ? ' and evidence' : ''} verified`);
+  console.log(environment === 'Stage'
+    ? 'Stage reviewer protections verified (solo training self-approval permitted)'
+    : 'Production reviewer protections and evidence verified');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

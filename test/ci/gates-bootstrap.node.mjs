@@ -27,6 +27,46 @@ test('only non-bypassable independent reviewer protection passes', () => {
   ]) assert.throws(() => verifyEnvironment(environment));
 });
 
+test('solo Stage approval never relaxes the default or Production reviewer gate', () => {
+  const environment = protectedEnvironment();
+  environment.protection_rules[0].prevent_self_review = false;
+  assert.doesNotThrow(() => verifyEnvironment(environment, 'Stage'));
+  assert.throws(() => verifyEnvironment(environment), /no self-approval/);
+  assert.throws(() => verifyEnvironment(environment, 'Production'), /no self-approval/);
+  assert.throws(() => verifyEnvironment(environment, 'Other'), /Unknown/);
+  assert.doesNotThrow(() => verifyEnvironment(protectedEnvironment(), 'Stage'));
+  for (const invalid of [
+    { ...environment, can_admins_bypass: true },
+    { ...environment, protection_rules: [] },
+    { can_admins_bypass: false, protection_rules: [{ type: 'required_reviewers', reviewers: [{ type: 'User' }] }] },
+    { can_admins_bypass: false, protection_rules: [{ type: 'required_reviewers', prevent_self_review: false, reviewers: [] }] },
+  ]) assert.throws(() => verifyEnvironment(invalid, 'Stage'), /mandatory/);
+});
+
+test('CLI permits the approved solo Stage policy but rejects it for Production', () => {
+  const environment = protectedEnvironment();
+  environment.protection_rules[0].prevent_self_review = false;
+  const script = `
+    globalThis.fetch = async () => ({ ok: true, json: async () => (${JSON.stringify(environment)}) });
+    process.argv = [process.execPath, new URL('./scripts/ci-gates.mjs', 'file://' + process.cwd() + '/').pathname, process.env.TEST_ENVIRONMENT];
+    await import('./scripts/ci-gates.mjs');
+  `;
+  for (const target of ['Stage', 'Production']) {
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      env: { GH_TOKEN: 'test', GITHUB_REPOSITORY: 'owner/repo', TEST_ENVIRONMENT: target },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, target === 'Stage' ? 0 : 1);
+    if (target === 'Stage') {
+      assert.match(result.stdout, /solo training self-approval permitted/);
+      assert.equal(result.stderr, '');
+    } else {
+      assert.match(result.stderr, /no self-approval/);
+      assert.equal(result.stdout, '');
+    }
+  }
+});
+
 test('GitHub lookup is read-only, validates its target and fails on unavailable protection', async () => {
   const options = { token: 'test', repository: 'owner/repo' };
   const result = await githubGet('environments/Stage', {

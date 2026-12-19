@@ -61,11 +61,14 @@ production. Do not delete fences to force a test resend.
 
 ## Release status
 
-GitHub rejects required-reviewer protection for this private repository's current
-billing plan. The owner has added Stage configuration, but reviewer rules and
-administrator-bypass prevention are still absent. No deployment/rollback was
+The owner changed the repository to public and explicitly approved solo manual
+Stage approval: `gpal-adobe` is the required reviewer, self-review is permitted,
+and administrator bypass must stay disabled. This lab-only exception is not
+independent review. The Stage policy must be present on the trusted base; jobs
+still wait for manual approval and valid app inputs. No deployment/rollback was
 attempted. CI fails closed without the required reviewer rule; Production
-is disabled. Do not bypass this gate with an unprotected or local deploy.
+remains disabled and requires independent approval if ever enabled. Do not bypass
+these gates with an unprotected or local deploy.
 Dependency audit advisories remain open, including development-only CLI
 dependencies; successful tests/build do not establish production readiness.
 

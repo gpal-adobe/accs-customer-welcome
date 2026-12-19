@@ -98,9 +98,12 @@ Local mocks do not prove live database atomicity, ACL installation or metadata
 mapping. Preserve explicit evidence limitations.
 
 CI uses Adobe scaffold/actions, fork-isolated validation and reviewer-gated
-Stage/Production jobs with workspace concurrency. GitHub currently rejects
-required reviewers for this private repo's plan (422). No local implementation
-may bypass that gate or claim deployed/rollback verification.
+Stage/Production jobs with workspace concurrency. The owner made the repository
+public and approved solo manual Stage approval with administrator bypass disabled.
+This Stage-only lab exception permits self-review; Production still requires
+independent review and remains unconditionally disabled. The trusted base must
+contain the approved policy before Stage can proceed. No local implementation
+may bypass these gates or claim deployed/rollback verification.
 
 The project pins a local AIO CLI for reproducible builds. Parcel package exports
 are enabled for the published Admin UI SDK. A scoped compatibility override

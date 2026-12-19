@@ -190,9 +190,12 @@ Local unit/UI tests, typecheck, official AIO test hooks and the complete actions
 frontend build have passed. These use mocked services, not live proof of
 database atomicity, signature/header binding, actual caller ACLs or delivery.
 `WELCOME_DELIVERY_ENABLED` defaults disabled until these are verified through
-the reviewer-gated Stage rollout. GitHub currently rejects required reviewers
-for this private repository's billing plan, so deployment/rollback and live
-smoke/redelivery evidence remain blocked. No capture request or customer creation
+the reviewer-gated Stage rollout. The owner made the repository public and
+approved Stage-only solo manual approval, permitting self-review but prohibiting
+administrator bypass. This is not independent review; Production retains that
+requirement and remains disabled. Trusted-base policy, app configuration and live
+verification are still required; deployment/rollback and live smoke/redelivery
+evidence remain unverified. No capture request or customer creation
 was performed by the local implementation task.
 
 ## References

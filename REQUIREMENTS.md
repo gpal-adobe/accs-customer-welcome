@@ -27,6 +27,10 @@ remaining local Lab 10 work. It does not authorize bypassing deployment approval
 - Preserve Adobe's generated workflow actions; isolate trusted/fork PR credentials
   and Stage/Production deployment gates. Do not execute Production. Do not deploy
   Stage when required reviewer protection is unavailable.
+- Owner-approved solo-lab exception: Stage permits owner self-approval through
+  the required-reviewer environment gate, with administrator bypass disabled.
+  Production retains independent review and remains disabled. This is an explicit
+  training deviation, not equivalent two-person release protection.
 
 Verification is local until the real metadata binding, database indexes, installed
 Admin view, event delivery and reviewer-gated Stage rollback have been exercised.

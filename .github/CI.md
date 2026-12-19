@@ -35,18 +35,23 @@ an unconditional false guard: **it never executes**, even if evidence passes.
 
 `scripts/ci-gates.mjs` uses only HTTPS GET requests with the job's read-only
 `github.token` (`contents: read`, `actions: read`). It requires an existing environment
-with nonempty required reviewers, prevention of self-review, and administrator
-bypass disabled. Missing fields/rules, inaccessible APIs, unsupported billing
+with nonempty required reviewers, an explicit self-review policy, and administrator
+bypass disabled. **Stage only** permits owner self-approval for this solo training
+project, explicitly approved by the owner. Production and the helper's default
+policy still require prevention of self-review. This is a lab-only governance
+deviation, not independent/two-person review. Missing fields/rules, inaccessible APIs, unsupported billing
 plans, 401/403/404/422 responses, and network failures block progress. No script
 creates environments, changes protections, copies secrets, or bypasses approvals.
 The protected job rechecks before receiving OAuth credentials and Stage rechecks
 again before deployment to narrow protection-removal races.
 
-This private repository currently cannot enforce required reviewers (the actual
-reviewer-rule PUT was rejected with billing-related 422). The owner has since
-created `Stage` and added configuration, but it has no reviewer rules and permits
-administrator bypass. **Stage must remain blocked**; credential-free validation remains
-usable. Do not add a fallback or treat an API failure as approval. A repository
+The owner changed this repository to **public**, removing the earlier private-plan
+reviewer restriction. Configure `Stage` with required reviewer `gpal-adobe`,
+allow self-review for the approved solo lab, and disable administrator bypass.
+Jobs still wait for a manual environment approval before credentials are available.
+The approved Stage policy must be merged onto the trusted base before PR Stage
+work can pass preflight; do not execute a PR-controlled helper to bypass it.
+Do not add a fallback or treat an API failure as approval. A repository
 administrator can always modify workflow code; branch protection/review of these
 files is an external prerequisite, not something workflow code can enforce.
 
