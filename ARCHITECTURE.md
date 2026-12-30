@@ -9,7 +9,7 @@ published Adobe packages. No code imports a sibling checkout app.
 The reviewed Lab 10 build is deployed to Stage and the installed app is upgraded
 to 1.3.0, including history-index setup. A deployment
 must explicitly set `WELCOME_DELIVERY_ENABLED=true` only after verifying the
-signature-validated event path and `__ow_headers` mapping described below.
+signature-validated event path and body mapping described below.
 Default disabled is a deliberate fail-closed rollout change, not a legacy-send
 fallback. Production remains disabled. The Stage deployment provisioned Database
 in `amer`; setup verification created only the declared indexes, not customer data.
@@ -19,13 +19,14 @@ in `amer`; setup verification created only the declared indexes, not customer da
 `data.value.id` is a positive safe-integer entity ID documented by the SaaS
 [event reference](https://developer.adobe.com/commerce/extensibility/events/events-reference#customer).
 The generic starter-kit schema differs; live subscription/reachability still
-requires verification. `x-adobe-event-id` is stable across delivery attempts,
-unlike request/delivery IDs, according to
-[Runtime event integration](https://developer.adobe.com/events/docs/guides/runtime-webhooks/).
-Use only `__ow_headers` with a configured exact provider and event code; do not
-silently try guessed envelope fields. Unknown/missing metadata fails before send
-and logs only the received provider and code. `x-adobe-provider` carries the
-provider name (`<metadata>_<IMS org>_<instance>`), not the provider ID.
+requires verification. Event identity comes from the signed CloudEvents body:
+`event_id`, `source` (`urn:uuid:<provider ID>`) and `type`. In live Stage traces
+`event_id` equals the `x-adobe-event-id` header, which is
+[stable across delivery attempts](https://developer.adobe.com/events/docs/guides/runtime-webhooks/);
+the body's plain `id` is the publisher's and differs. The delivery headers were not
+present in `__ow_headers` for this private action. Unknown/missing metadata fails
+before send and reports only whether an ID arrived plus the received source and type.
+Commerce emits one save event before the new customer has an ID; it is skipped.
 
 Versioned HMAC-SHA256 keys include tenant, customer ID, and domain separation;
 attempt keys also include provider and stable event ID. The secret is deployment

@@ -41,17 +41,25 @@ describe('main durable delivery boundary', () => {
     const params = eventParams();
     params.data.value.id = {};
     expect((await main(params)).statusCode).toBe(400);
-    const noHeader = eventParams();
-    delete noHeader.__ow_headers;
-    expect((await main(noHeader)).body.status).toBe('identity_failure');
+    const noEventId = eventParams();
+    delete noEventId.event_id;
+    expect((await main(noEventId)).body.status).toBe('identity_failure');
     expect(send).not.toHaveBeenCalled();
     expect(openDeliveryStore).not.toHaveBeenCalled();
   });
+  it('skips the save event Commerce emits before the customer has an ID', async () => {
+    const params = eventParams();
+    delete params.data.value.id;
+    expect(await main(params)).toMatchObject({ statusCode: 200, body: { status: 'skipped:no_customer_id' } });
+    expect(openDeliveryStore).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
   it('names the received event source on a mismatch without logging the event or its ID', async () => {
     const params = eventParams();
-    params.__ow_headers['x-adobe-provider'] = 'other-provider';
-    params.__ow_headers['x-adobe-event-code'] = 'unsafe value\n';
-    expect((await main(params)).body.status).toBe('identity_failure');
+    params.source = 'other-provider';
+    params.type = 'unsafe value\n';
+    expect((await main(params)).body).toEqual({ status: 'identity_failure',
+      received: { eventIdPresent: true, provider: 'other-provider', eventCode: null } });
     expect(console.error).toHaveBeenCalledWith({ phase: 'identity', errorCategory: 'identity_failure',
       eventIdPresent: true, provider: 'other-provider', eventCode: null });
     const logged = JSON.stringify(console.error.mock.calls);
@@ -64,7 +72,7 @@ describe('main durable delivery boundary', () => {
     expect(results.filter(result => result.body.status === 'sent')).toHaveLength(1);
     expect(send).toHaveBeenCalledTimes(1);
     const otherEvent = eventParams();
-    otherEvent.__ow_headers['x-adobe-event-id'] = 'another-event';
+    otherEvent.event_id = 'another-event';
     expect((await main(otherEvent)).body.status).toBe('skipped:delivered');
     expect(send).toHaveBeenCalledTimes(1);
     expect(memory.records.get(COLLECTIONS.claims).size).toBe(1);

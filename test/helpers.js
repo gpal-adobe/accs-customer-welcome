@@ -12,9 +12,7 @@ export function eventParams() {
     WELCOME_KEY_SECRET: 'test-only-key-material-'.repeat(3), WELCOME_TENANT: 'synthetic-tenant',
     WELCOME_EVENT_PROVIDER: 'test-provider', WELCOME_EVENT_CODE: 'test.customer.saved',
     LAB_CUSTOMER_ALLOWLIST: email,
-    __ow_headers: {
-      'x-adobe-event-id': 'test-event-1', 'x-adobe-provider': 'test-provider', 'x-adobe-event-code': 'test.customer.saved',
-    },
+    event_id: 'test-event-1', id: 'publisher-id-1', source: 'test-provider', type: 'test.customer.saved',
     data: { value: { id: 12, email, created_at, updated_at: created_at } },
   };
 }
@@ -43,7 +41,12 @@ export function memoryStorage() {
             if (data.has(row._id)) throw new Error('duplicate');
             data.set(row._id, structuredClone(row));
           }),
-          findOne: vi.fn(async filter => [...data.values()].find(row => match(row, filter)) ?? null),
+          // Matches the live Database client, which throws instead of returning null.
+          findOne: vi.fn(async filter => {
+            const found = [...data.values()].find(row => match(row, filter));
+            if (!found) throw new Error('Document not found');
+            return found;
+          }),
           createIndex: vi.fn().mockResolvedValue('index'),
           find: vi.fn(filter => {
             let rows = [...data.values()].filter(row => match(row, filter));

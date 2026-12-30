@@ -9,10 +9,10 @@ describe('identity and history boundary', () => {
     const params = eventParams();
     const original = eventIdentity(params, 12);
     expect(original.customerKey).toBe(customerKey(params, '12'));
-    params.__ow_headers['x-adobe-delivery-id'] = 'another-delivery';
+    params.id = 'another-publisher-id';
     expect(eventIdentity(params, 12)).toEqual(original);
     expect(original.attemptId).not.toBe(original.customerKey);
-    params.__ow_headers['x-adobe-event-id'] = 'different-event';
+    params.event_id = 'different-event';
     expect(eventIdentity(params, 12).attemptId).not.toBe(original.attemptId);
   });
   it.each([null, {}, [], -1, 0, '01', '1e3', '9007199254740992'])('rejects invalid scalar identity %s', value => {
@@ -21,8 +21,8 @@ describe('identity and history boundary', () => {
   it('rejects missing secrets, mismatched source metadata and metadata objects', () => {
     const params = eventParams();
     expect(() => eventIdentity({ ...params, WELCOME_KEY_SECRET: '' }, 12)).toThrow();
-    expect(() => eventIdentity({ ...params, __ow_headers: { 'x-adobe-event-id': {} } }, 12)).toThrow();
-    params.__ow_headers['x-adobe-provider'] = 'different-provider';
+    expect(() => eventIdentity({ ...params, event_id: {} }, 12)).toThrow();
+    params.source = 'different-provider';
     expect(() => eventIdentity(params, 12)).toThrow('invalid_event_identity');
   });
   it.each([0, 51, -1, '20', {}, []])('rejects pagination limit %s', limit => {

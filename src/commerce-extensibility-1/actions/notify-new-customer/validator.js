@@ -13,6 +13,8 @@ export function validate(params) {
       return { ok: false, error: `invalid_${field}` };
     }
   }
+  // Commerce also emits this event before the new customer has an ID; a second event carries it.
+  if (value.id === undefined || value.id === null) return { ok: false, skip: 'skipped:no_customer_id' };
   try {
     customerId(value.id);
   } catch {

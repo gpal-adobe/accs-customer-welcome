@@ -9,6 +9,7 @@ import { DeliveryError } from './sender.js';
 
 export async function main(params) {
   const validation = validate(params);
+  if (validation.skip) return post({ kind: 'skip', reason: validation.skip });
   if (!validation.ok) return post({ kind: 'validation', reason: validation.error });
   const transformed = transform(validation.value, params?.LAB_CUSTOMER_ALLOWLIST);
   if (transformed.skip) return post({ kind: 'skip', reason: transformed.skip });
@@ -17,8 +18,9 @@ export async function main(params) {
   try {
     identity = eventIdentity(params, validation.value.id);
   } catch {
-    console.error({ phase: 'identity', errorCategory: 'identity_failure', ...eventMetadataStatus(params) });
-    return post({ kind: 'identity' });
+    const received = eventMetadataStatus(params);
+    console.error({ phase: 'identity', errorCategory: 'identity_failure', ...received });
+    return post({ kind: 'identity', received });
   }
   let captureUrl;
   try {
