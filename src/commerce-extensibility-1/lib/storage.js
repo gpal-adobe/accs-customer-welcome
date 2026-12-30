@@ -34,6 +34,16 @@ export async function openDeliveryStore(params) {
 }
 
 /**
+ * The Database client's findOne throws when nothing matches; a missing record is a normal result here.
+ * @param {libDb.DbCollection} collection
+ * @param {string} id
+ */
+async function findById(collection, id) {
+  const [record] = await collection.find({ _id: id }).limit(1).toArray();
+  return record ?? null;
+}
+
+/**
  * @param {libDb.DbClient} db
  * @param {Pick<import('@adobe/aio-lib-state').AdobeState, 'put'>} state
  */
@@ -50,7 +60,7 @@ export function deliveryStore(db, state) {
     try {
       await collection.insertOne(record);
     } catch (error) {
-      const existing = await collection.findOne({ _id: record._id });
+      const existing = await findById(collection, record._id);
       if (!existing || Object.entries(record).some(([key, value]) => Reflect.get(existing, key) !== value)) throw error;
     }
   }
@@ -85,13 +95,13 @@ export function deliveryStore(db, state) {
         await claims.insertOne(record);
       } catch (error) {
         // A lost insert acknowledgement is also fenced: read back, but never send.
-        const existing = await claims.findOne({ _id: record._id });
+        const existing = await findById(claims, record._id);
         if (!existing) throw error;
         if (typeof existing.attemptId !== 'string' || typeof existing.eventAt !== 'string' ||
             typeof existing.receivedAt !== 'string' || typeof existing._id !== 'string') throw new Error('invalid_claim');
         const prior = { _id: existing._id, attemptId: existing.attemptId, eventAt: existing.eventAt, receivedAt: existing.receivedAt };
         await receipt(prior);
-        const outcome = await outcomes.findOne({ _id: prior.attemptId });
+        const outcome = await findById(outcomes, prior.attemptId);
         if (outcome) {
           if (typeof outcome._id !== 'string' || typeof outcome.status !== 'string' ||
               typeof outcome.errorCategory !== 'string' || typeof outcome.completedAt !== 'string' ||

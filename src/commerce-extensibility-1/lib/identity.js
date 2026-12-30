@@ -31,10 +31,9 @@ export function customerKey(params, id) {
 
 export function eventIdentity(params, id) {
   const { secret, tenant } = identityConfig(params);
-  const headers = params.__ow_headers;
-  const eventId = headers?.['x-adobe-event-id'];
-  const provider = headers?.['x-adobe-provider'];
-  const eventCode = headers?.['x-adobe-event-code'];
+  // CloudEvents fields of the signed body. event_id equals the x-adobe-event-id delivery header;
+  // the plain id field is assigned by the publisher and differs.
+  const { event_id: eventId, source: provider, type: eventCode } = params;
   if (typeof params.WELCOME_EVENT_PROVIDER !== 'string' || !metadataPattern.test(params.WELCOME_EVENT_PROVIDER) ||
       typeof params.WELCOME_EVENT_CODE !== 'string' || !metadataPattern.test(params.WELCOME_EVENT_CODE)) {
     throw new Error('event_configuration_failure');
@@ -49,12 +48,11 @@ export function eventIdentity(params, id) {
 
 /** Names the event source seen on a mismatch, so configuration can be corrected without logging payloads. */
 export function eventMetadataStatus(params) {
-  const headers = params.__ow_headers;
   const safe = value => typeof value === 'string' && metadataPattern.test(value) ? value : null;
   return {
-    eventIdPresent: safe(headers?.['x-adobe-event-id']) !== null,
-    provider: safe(headers?.['x-adobe-provider']),
-    eventCode: safe(headers?.['x-adobe-event-code']),
+    eventIdPresent: safe(params.event_id) !== null,
+    provider: safe(params.source),
+    eventCode: safe(params.type),
   };
 }
 

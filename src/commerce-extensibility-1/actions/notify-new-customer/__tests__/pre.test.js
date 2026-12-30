@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-vi.mock('@adobe/aio-commerce-lib-config', () => ({ initialize: vi.fn(), getConfigurationByKey: vi.fn() }));
+vi.mock('@adobe/aio-commerce-lib-config', async importOriginal => ({
+  ...await importOriginal(), initialize: vi.fn(), getConfigurationByKey: vi.fn(),
+}));
 vi.mock('#app.commerce.config', () => ({ default: { businessConfig: { schema: [{ name: 'welcome_webhook_url', default: 'https://aisenseapi.com/services/v1/webhook_capture' }] } } }));
 import { initialize, getConfigurationByKey } from '@adobe/aio-commerce-lib-config';
 import { resolveCaptureUrl } from '../pre.js';
@@ -11,7 +13,8 @@ describe('resolveCaptureUrl', () => {
     const params = { action: 'synthetic' };
     expect(await resolveCaptureUrl(params)).toBe(fallback);
     expect(initialize).toHaveBeenCalledWith({ schema: [{ name: 'welcome_webhook_url', default: fallback }], params });
-    expect(getConfigurationByKey).toHaveBeenCalledWith('welcome_webhook_url');
+    expect(getConfigurationByKey).toHaveBeenCalledWith('welcome_webhook_url',
+      { by: expect.objectContaining({ _tag: 'codeAndLevel', code: 'global', level: 'global' }) });
     expect(await resolveCaptureUrl(params)).toBe(fallback);
     expect(initialize).toHaveBeenCalledTimes(2);
   });

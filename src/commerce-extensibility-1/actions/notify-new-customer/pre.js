@@ -1,11 +1,10 @@
 import appConfig from '#app.commerce.config';
-import { initialize, getConfigurationByKey } from '@adobe/aio-commerce-lib-config';
+import { byCodeAndLevel, initialize, getConfigurationByKey } from '@adobe/aio-commerce-lib-config';
 
 export async function resolveCaptureUrl(params) {
   try {
     await initialize({ schema: appConfig.businessConfig.schema, params });
-    // No selector: the global application setting is used for this lab.
-    const result = await getConfigurationByKey('welcome_webhook_url');
+    const result = await getConfigurationByKey('welcome_webhook_url', byCodeAndLevel('global', 'global'));
     const field = appConfig.businessConfig.schema.find(item => item.name === 'welcome_webhook_url');
     // Never mask an initialize or retrieval error by using the default.
     const value = result?.config?.value == null ? field?.default : result.config.value;

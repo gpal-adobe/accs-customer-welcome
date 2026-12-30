@@ -54,7 +54,7 @@ Stage rollout:
    registrations**; an unchanged app version does not create an upgrade plan.
 3. Verify the signature-validated private event route and actual binding of the
    stable event ID, provider/code and subscribed customer `id`. The source uses
-   only the explicit `__ow_headers` contract, not guessed fallback paths.
+   only the signed body fields `event_id`, `source` and `type`, not fallback paths.
 4. Verify the app's **Welcome delivery history** permission with an allowed user
    and a denied user; direct history requests must also enforce authorization.
 5. Under separately approved synthetic test scope, verify creation, duplicate/
