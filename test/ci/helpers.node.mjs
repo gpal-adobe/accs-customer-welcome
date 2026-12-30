@@ -16,7 +16,7 @@ function stageInputs() {
   };
 }
 
-test('Stage configuration is explicit, target-bound and keeps initial delivery disabled', () => {
+test('Stage configuration is explicit, target-bound and limits enabled delivery to one synthetic address', () => {
   assert.doesNotThrow(() => verifyStageInputs(stageInputs()));
   assert.throws(() => verifyStageInputs({}), /Missing Stage configuration names/);
   for (const changes of [
@@ -25,6 +25,13 @@ test('Stage configuration is explicit, target-bound and keeps initial delivery d
     { WELCOME_DELIVERY_ENABLED: 'true' }, { WELCOME_DELIVERY_ENABLED: '' },
     { LOG_LEVEL: 'unbounded' }, { WELCOME_EVENT_PROVIDER: {} }, { WELCOME_EVENT_CODE: 'invalid value' },
   ]) assert.throws(() => verifyStageInputs({ ...stageInputs(), ...changes }));
+  const enabled = { ...stageInputs(), WELCOME_DELIVERY_ENABLED: 'true', WELCOME_EVENT_PROVIDER: 'provider',
+    WELCOME_EVENT_CODE: 'code', LAB_CUSTOMER_ALLOWLIST: 'lab@example.com' };
+  assert.doesNotThrow(() => verifyStageInputs(enabled));
+  for (const changes of [
+    { WELCOME_EVENT_PROVIDER: '' }, { WELCOME_EVENT_CODE: '' }, { LAB_CUSTOMER_ALLOWLIST: '' },
+    { LAB_CUSTOMER_ALLOWLIST: 'lab@example.org' }, { LAB_CUSTOMER_ALLOWLIST: 'a@example.com,b@example.com' },
+  ]) assert.throws(() => verifyStageInputs({ ...enabled, ...changes }));
 });
 
 test('Stage build and deployment receive app inputs only inside protected jobs', () => {

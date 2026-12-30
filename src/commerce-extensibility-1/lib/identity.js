@@ -47,6 +47,17 @@ export function eventIdentity(params, id) {
   return { customerKey: key, attemptId: hmac(secret, ['attempt:v1', tenant, provider, eventCode, eventId, key]) };
 }
 
+/** Names the event source seen on a mismatch, so configuration can be corrected without logging payloads. */
+export function eventMetadataStatus(params) {
+  const headers = params.__ow_headers;
+  const safe = value => typeof value === 'string' && metadataPattern.test(value) ? value : null;
+  return {
+    eventIdPresent: safe(headers?.['x-adobe-event-id']) !== null,
+    provider: safe(headers?.['x-adobe-provider']),
+    eventCode: safe(headers?.['x-adobe-event-code']),
+  };
+}
+
 export function encodeCursor(params, key, record) {
   const { secret } = identityConfig(params);
   const payload = Buffer.from(JSON.stringify({ v: 1, key, time: record.eventAt, id: record._id })).toString('base64url');

@@ -78,8 +78,9 @@ Do not guess event metadata.
 
 `ci-stage-inputs.mjs` runs only after environment approval and dependency
 installation, before OAuth/build. It reports missing core input **names**, not
-values, verifies the approved namespace/tenant/org, and blocks delivery enabling
-until live verification is separately approved. Build and deploy receive the
+values, verifies the approved namespace/tenant/org, and accepts enabled delivery
+only with the event provider/code set and an allowlist of exactly one synthetic
+`example.com` address. Build and deploy receive the
 same app input mappings, including the managed encryption key. Neither PR
 preflight nor credential-free/fork validation receives app secrets/variables.
 GitHub names alone do not prove credential validity; no live authentication is

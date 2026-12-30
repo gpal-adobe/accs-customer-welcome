@@ -12,8 +12,8 @@ export function verifyStageInputs(env) {
     || env.WELCOME_IMS_ORG_ID !== '045013D3664331DC0A495CD5@AdobeOrg') {
     throw new Error('Stage namespace, tenant or IMS organization does not match the approved target');
   }
-  if (env.WELCOME_DELIVERY_ENABLED !== 'false') {
-    throw new Error('Keep WELCOME_DELIVERY_ENABLED=false until live identity and ACL verification is approved');
+  if (!['true', 'false'].includes(env.WELCOME_DELIVERY_ENABLED)) {
+    throw new Error('WELCOME_DELIVERY_ENABLED must be true or false');
   }
   if (!['error', 'warn', 'info', 'debug'].includes(env.LOG_LEVEL)) {
     throw new Error('Invalid LOG_LEVEL');
@@ -23,12 +23,20 @@ export function verifyStageInputs(env) {
       throw new Error(`Invalid Stage configuration name: ${name}`);
     }
   }
+  if (env.WELCOME_DELIVERY_ENABLED === 'true') {
+    if (!env.WELCOME_EVENT_PROVIDER || !env.WELCOME_EVENT_CODE) {
+      throw new Error('Enabled delivery requires WELCOME_EVENT_PROVIDER and WELCOME_EVENT_CODE');
+    }
+    if (!/^[A-Za-z0-9._+-]+@example\.com$/.test(env.LAB_CUSTOMER_ALLOWLIST ?? '')) {
+      throw new Error('Enabled delivery requires LAB_CUSTOMER_ALLOWLIST to be exactly one synthetic example.com address');
+    }
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     verifyStageInputs(process.env);
-    console.log('Stage app configuration verified; delivery remains disabled');
+    console.log(`Stage app configuration verified; delivery ${process.env.WELCOME_DELIVERY_ENABLED === 'true' ? 'ENABLED for one synthetic address' : 'disabled'}`);
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

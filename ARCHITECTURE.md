@@ -23,7 +23,9 @@ requires verification. `x-adobe-event-id` is stable across delivery attempts,
 unlike request/delivery IDs, according to
 [Runtime event integration](https://developer.adobe.com/events/docs/guides/runtime-webhooks/).
 Use only `__ow_headers` with a configured exact provider and event code; do not
-silently try guessed envelope fields. Unknown/missing metadata fails before send.
+silently try guessed envelope fields. Unknown/missing metadata fails before send
+and logs only the received provider and code. `x-adobe-provider` carries the
+provider name (`<metadata>_<IMS org>_<instance>`), not the provider ID.
 
 Versioned HMAC-SHA256 keys include tenant, customer ID, and domain separation;
 attempt keys also include provider and stable event ID. The secret is deployment
@@ -73,7 +75,12 @@ The notifier stays non-web. The history action is a final IMS-protected web acti
 with managed database credentials. It validates expected org and caller headers,
 forwards the caller's IMS token with the published Commerce SDK to the app's
 associated Commerce instance, and uses the published Admin UI permission client
-to require both the generated menu ACL and `Magento_Customer::manage`.
+to require the generated menu ACL, granted per role in Commerce User Roles.
+That client evaluates only resources created by the Admin UI SDK and always denies
+core ones, so `Magento_Customer::manage` cannot be checked there. Viewing history
+therefore needs the app permission only; the response holds no customer details.
+The page calls the action through the static host, whose CDN replaces a 403 with a
+generic 503 page; call the Runtime host directly to see the real status.
 Permission caching is disabled and any authorization/service error denies access.
 Only success permits a DB query; no customer record or PII is fetched.
 
