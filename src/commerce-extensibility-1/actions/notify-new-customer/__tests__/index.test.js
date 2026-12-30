@@ -47,6 +47,17 @@ describe('main durable delivery boundary', () => {
     expect(send).not.toHaveBeenCalled();
     expect(openDeliveryStore).not.toHaveBeenCalled();
   });
+  it('names the received event source on a mismatch without logging the event or its ID', async () => {
+    const params = eventParams();
+    params.__ow_headers['x-adobe-provider'] = 'other-provider';
+    params.__ow_headers['x-adobe-event-code'] = 'unsafe value\n';
+    expect((await main(params)).body.status).toBe('identity_failure');
+    expect(console.error).toHaveBeenCalledWith({ phase: 'identity', errorCategory: 'identity_failure',
+      eventIdPresent: true, provider: 'other-provider', eventCode: null });
+    const logged = JSON.stringify(console.error.mock.calls);
+    expect(logged).not.toContain('test-event-1');
+    expect(logged).not.toContain(params.data.value.email);
+  });
   it('sends once on concurrent duplicate events and once across distinct customer events', async () => {
     const params = eventParams();
     const results = await Promise.all([main(params), main(params)]);

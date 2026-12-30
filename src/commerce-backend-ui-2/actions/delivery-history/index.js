@@ -1,6 +1,6 @@
 import { getCommerceClient } from '@adobe/aio-commerce-lib-app';
 import { forwardImsAuthProviderFromRequest } from '@adobe/aio-commerce-sdk/auth';
-import { getAdminUiPermissionClient } from '@adobe/aio-commerce-lib-admin-ui/api';
+import { AdminUiPermissionDeniedError, getAdminUiPermissionClient } from '@adobe/aio-commerce-lib-admin-ui/api';
 import { getMenuAclResourceId } from '@adobe/aio-commerce-lib-admin-ui/menu';
 import { openDatabase } from '../../../commerce-extensibility-1/lib/storage.js';
 import { historyRequest, readHistory } from '../../../commerce-extensibility-1/lib/history.js';
@@ -28,10 +28,11 @@ export async function main(params) {
   try {
     const client = await getCommerceClient(forwardImsAuthProviderFromRequest(params));
     const permissions = getAdminUiPermissionClient({ httpClient: client, denyOnError: false, cacheTtlMs: 0 });
+    // This check only knows Admin UI SDK resources; core ones such as Magento_Customer::manage are always denied.
     await permissions.require(getMenuAclResourceId('customer-welcome-notifier', 'welcome_history'));
-    await permissions.require('Magento_Customer::manage');
-  } catch {
-    console.error({ phase: 'history_auth', errorCategory: 'permission_failure' });
+  } catch (error) {
+    const errorCategory = error instanceof AdminUiPermissionDeniedError ? 'permission_denied' : 'permission_failure';
+    console.error({ phase: 'history_auth', errorCategory });
     return response(403, { status: 'forbidden' });
   }
   let db;

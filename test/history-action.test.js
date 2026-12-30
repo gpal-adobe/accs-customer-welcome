@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 vi.mock('@adobe/aio-commerce-lib-app', () => ({ getCommerceClient: vi.fn() }));
 vi.mock('@adobe/aio-commerce-sdk/auth', () => ({ forwardImsAuthProviderFromRequest: vi.fn() }));
-vi.mock('@adobe/aio-commerce-lib-admin-ui/api', () => ({ getAdminUiPermissionClient: vi.fn() }));
+vi.mock('@adobe/aio-commerce-lib-admin-ui/api', async importOriginal => ({
+  ...await importOriginal(), getAdminUiPermissionClient: vi.fn(),
+}));
 vi.mock('../src/commerce-extensibility-1/lib/storage.js', async importOriginal => {
   const actual = await importOriginal();
   return { ...actual, openDatabase: vi.fn() };
@@ -33,8 +35,7 @@ describe('protected history action', () => {
   afterEach(() => vi.restoreAllMocks());
   it('checks caller permissions before querying, and returns explicit no-history success', async () => {
     expect(await main(input())).toMatchObject({ statusCode: 200, body: { attempts: [], nextCursor: null } });
-    expect(requirePermission).toHaveBeenCalledTimes(2);
-    expect(requirePermission).toHaveBeenCalledWith('Magento_Customer::manage');
+    expect(requirePermission).toHaveBeenCalledTimes(1);
     expect(forwardImsAuthProviderFromRequest).toHaveBeenCalledWith(input());
     expect(memory.db.close).toHaveBeenCalledTimes(1);
   });
@@ -47,6 +48,17 @@ describe('protected history action', () => {
     if (mode === 'filter') params.filter = { $ne: null };
     expect((await main(params)).statusCode).toBeGreaterThanOrEqual(400);
     expect(openDatabase).not.toHaveBeenCalled();
+  });
+  it.each([[true, 200], [false, 403]])('follows the live permission contract when the menu grant is %s', async (granted, statusCode) => {
+    const actual = await vi.importActual('@adobe/aio-commerce-lib-admin-ui/api');
+    getAdminUiPermissionClient.mockImplementation(actual.getAdminUiPermissionClient);
+    const menu = 'Magento_CommerceBackendUix::adminuisdk_app_customer_welcome_notifier_menu_welcome_history';
+    // Commerce answers false for every resource the Admin UI SDK did not create.
+    const post = vi.fn((_path, { json }) => ({ json: async () => ({ allowed: granted && json.resource === menu }) }));
+    getCommerceClient.mockResolvedValue({ post });
+    expect((await main(input())).statusCode).toBe(statusCode);
+    expect(openDatabase).toHaveBeenCalledTimes(granted ? 1 : 0);
+    if (!granted) expect(console.error).toHaveBeenCalledWith({ phase: 'history_auth', errorCategory: 'permission_denied' });
   });
   it('denies on ACL lookup errors without using service credentials as a substitute', async () => {
     requirePermission.mockRejectedValueOnce(new Error('sensitive'));

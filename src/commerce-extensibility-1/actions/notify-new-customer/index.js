@@ -3,7 +3,7 @@ import { transform } from './transformer.js';
 import { resolveCaptureUrl } from './pre.js';
 import { send } from './sender.js';
 import { post } from './post.js';
-import { eventIdentity } from '../../lib/identity.js';
+import { eventIdentity, eventMetadataStatus } from '../../lib/identity.js';
 import { openDeliveryStore } from '../../lib/storage.js';
 import { DeliveryError } from './sender.js';
 
@@ -17,7 +17,7 @@ export async function main(params) {
   try {
     identity = eventIdentity(params, validation.value.id);
   } catch {
-    console.error({ phase: 'identity', errorCategory: 'identity_failure' });
+    console.error({ phase: 'identity', errorCategory: 'identity_failure', ...eventMetadataStatus(params) });
     return post({ kind: 'identity' });
   }
   let captureUrl;
