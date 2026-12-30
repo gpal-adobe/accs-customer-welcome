@@ -39,7 +39,7 @@ test('Stage build and deployment receive app inputs only inside protected jobs',
     const workflow = readFileSync(`.github/workflows/${file}`, 'utf8');
     const protectedJob = workflow.slice(workflow.indexOf(file === 'pr_test.yml' ? '  trusted-stage-test:' : '  deploy:'));
     assert.doesNotMatch(workflow.slice(0, workflow.indexOf(protectedJob)), /secrets\./);
-    assert.match(protectedJob, /environment: Stage/);
+    assert.match(protectedJob, file === 'pr_test.yml' ? /environment: stage-test$/m : /environment: Stage$/m);
     assert.match(protectedJob, /node scripts\/ci-stage-inputs\.mjs/);
     const operations = file === 'pr_test.yml' ? ['Build'] : ['Build', 'Deploy'];
     for (const operation of operations) {
@@ -272,7 +272,11 @@ test('workflow contracts retain Adobe versions, no PR-target, shared Stage lock 
     assert.match(workflow, /run: aio app test/);
   }
   assert.match(pr, /if: github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
-  for (const workflow of [pr, stage]) assert.match(workflow, /group: customer-welcome-Stage/);
+  assert.match(stage, /group: customer-welcome-Stage$/m);
+  assert.match(stage, /environment: Stage$/m);
+  // A deployment waiting for approval must not hold up pull-request tests.
+  assert.match(pr, /group: customer-welcome-stage-test$/m);
+  assert.doesNotMatch(pr, /AIO_RUNTIME_AUTH|command: deploy|environment: (Stage|Production)$/m);
   assert.match(prod, /if: \$\{\{ false \}\}/);
   assert.match(prod, /environment: Production/);
   assert.doesNotMatch(validation, /secrets\.|environment:|command: deploy|oauth_sts/);

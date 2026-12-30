@@ -19,15 +19,16 @@ only `contents: read`, no environment, no inherited secrets, and checkout does n
 persist its token. Only a tiny checks/commit/run JSON record is uploaded; never
 configuration, build bundles, environment exports, logs, or generated files.
 
-Forks cannot enter the Stage OAuth job. Same-repository PRs must additionally pass
-validation and a read-only protection preflight using the **base commit's** script.
-Stage OAuth is then inside the `Stage` environment after reviewer approval.
-Reviewers must trust all executable PR changes, including npm lifecycle scripts.
+Forks cannot enter the PR OAuth job. Same-repository PRs must first pass validation,
+then run `aio app test` in the `stage-test` environment, which has no reviewer so
+pull requests never wait. Code on a same-repository branch can therefore use the
+`stage-test` credential without review: only trusted people may have write access.
 There is deliberately no `pull_request_target`.
 
 Main must pass validation, then the Stage protection preflight, then Stage's required
-reviewer gate before OAuth/build/test/deploy. PR Stage work and Stage deployment
-share the `customer-welcome-Stage` concurrency group without cancellation.
+reviewer gate before OAuth/build/test/deploy. Deployments share the
+`customer-welcome-Stage` concurrency group without cancellation; PR tests use their
+own group, so a deployment waiting for approval does not block them.
 Production uses a different environment and concurrency group. Its deploy job has
 an unconditional false guard: **it never executes**, even if evidence passes.
 
@@ -49,11 +50,43 @@ The owner changed this repository to **public**, removing the earlier private-pl
 reviewer restriction. Configure `Stage` with required reviewer `gpal-adobe`,
 allow self-review for the approved solo lab, and disable administrator bypass.
 Jobs still wait for a manual environment approval before credentials are available.
-The approved Stage policy must be merged onto the trusted base before PR Stage
-work can pass preflight; do not execute a PR-controlled helper to bypass it.
 Do not add a fallback or treat an API failure as approval. A repository
 administrator can always modify workflow code; branch protection/review of these
 files is an external prerequisite, not something workflow code can enforce.
+
+## Environments, ownership and rotation
+
+| Environment | Used by | Reviewer | Branches | Contents |
+|---|---|---|---|---|
+| `stage-test` | PR tests | None | Any same-repository branch | OAuth sign-in values with minimal scopes, placeholder app keys. No Runtime deploy key |
+| `Stage` | Main-branch deployment | Required | `main` only | Full Stage contract below |
+| `Production` | Disabled job | Required | `main` only | No credentials |
+
+The Adobe lab names the first two `stage` and `stage-deploy`. GitHub environment
+names ignore case, so `stage` would be this existing `Stage`: removing its reviewer
+would let re-runs of earlier deployment runs skip approval. Keep `Stage` gated.
+
+`stage-test` and `Stage` use the same OAuth client. The scope list limits the token
+the tests request, not what the client secret can request, so treat both as sensitive.
+
+| Credential | Owner | Added | Next rotation |
+|---|---|---|---|
+| OAuth client secret (`Stage`) | `gpal-adobe` | 2026-12-19 | 2027-03-30 |
+| OAuth client secret (`stage-test`) | `gpal-adobe` | 2026-12-30 | 2027-03-30 |
+| Runtime deploy key (`Stage`) | `gpal-adobe` | 2026-12-19 | 2027-03-30 |
+
+To rotate or revoke the OAuth secret: add a new client secret in Developer Console,
+update `CLIENTSECRET_STAGE` in both environments, run a PR test and an approved Stage
+deployment, then delete the old secret in Developer Console. If it is exposed, delete
+the old one first. Do not rotate `WELCOME_KEY_SECRET` or
+`AIO_COMMERCE_CONFIG_ENCRYPTION_KEY` on this schedule; both need a data migration.
+
+## Rollback
+
+Re-run the previous known-good **AIO App Stage** run, approve it, and verify Stage.
+Then re-run the current one and verify again. GitHub allows re-runs for 30 days; after
+that, revert on `main`. Keep `WELCOME_DELIVERY_ENABLED=false`. Reinstall or upgrade the
+app only if its App Management artifacts differ between the two versions.
 
 ## Stage configuration wiring
 
@@ -76,13 +109,13 @@ Missing provider/code or allowlist may remain empty during the initial disabled
 rollout, but they must be established before any later approved enabling change.
 Do not guess event metadata.
 
-`ci-stage-inputs.mjs` runs only after environment approval and dependency
+`ci-stage-inputs.mjs` runs inside the credential-bearing jobs after dependency
 installation, before OAuth/build. It reports missing core input **names**, not
 values, verifies the approved namespace/tenant/org, and accepts enabled delivery
 only with the event provider/code set and an allowlist of exactly one synthetic
 `example.com` address. Build and deploy receive the
-same app input mappings, including the managed encryption key. Neither PR
-preflight nor credential-free/fork validation receives app secrets/variables.
+same app input mappings; PR tests receive placeholders for the app keys.
+Credential-free/fork validation receives no app secrets or variables.
 GitHub names alone do not prove credential validity; no live authentication is
 performed by local configuration tests.
 
@@ -109,10 +142,6 @@ to the credential's other required scopes. Use comma-separated identifiers for
 Services and I/O Management API access; requested scopes do not grant missing
 access. A failed post-deploy hook can leave Runtime actions/web assets updated;
 do not equate its failure with no deployment or blindly delete storage.
-
-The initial PR's trusted-base preflight intentionally stops with an explicit
-bootstrap message if main does not yet contain the gate helper. It never switches
-to executing a PR-controlled helper with credentials to make the check green.
 
 Production evidence requires `CI-Evidence-Run: <numeric-run-id>` on its own line in
 the release body. The API must identify a successful main-push

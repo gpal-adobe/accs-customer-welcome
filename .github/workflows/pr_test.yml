@@ -7,67 +7,32 @@ permissions:
   contents: read
 
 # Trust boundary: forks receive only the credential-free reusable workflow.
-# Same-repository changes must pass validation and a read-only protection preflight;
-# Stage secrets are resolved only inside the separately reviewer-approved Stage job.
+# Same-repository changes must pass validation, then use the stage-test environment.
+# It has no reviewer, so it must never hold the Runtime deploy key or real app keys.
 # No pull_request_target, write token, deploy, or captured customer data is used here.
 jobs:
   validate:
     uses: ./.github/workflows/ci-validate.yml
 
-  stage-protection:
-    if: github.event.pull_request.head.repo.full_name == github.repository
-    needs: validate
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Fail closed unless Stage already has enforced reviewers
-        run: |
-          if [ ! -f scripts/ci-gates.mjs ]; then
-            echo "::error::Trusted base lacks the Stage gate helper. This bootstrap PR cannot run credential-bearing Stage jobs."
-            exit 1
-          fi
-          node scripts/ci-gates.mjs Stage
-        env:
-          GH_TOKEN: ${{ github.token }}
-
   trusted-stage-test:
     name: Trusted PR Stage OAuth build and test
     if: github.event.pull_request.head.repo.full_name == github.repository
-    needs: [validate, stage-protection]
-    environment: Stage
+    needs: validate
+    environment: stage-test
     concurrency:
-      group: customer-welcome-Stage
+      group: customer-welcome-stage-test
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
-      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Recheck reviewer protection before any credentials
-        run: node scripts/ci-gates.mjs Stage
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - run: npm ci
       - name: Validate Stage app inputs without printing values
         run: node scripts/ci-stage-inputs.mjs
