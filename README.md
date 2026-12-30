@@ -1,8 +1,8 @@
 # Customer Welcome Notifier
 
 Synthetic-only Adobe Commerce SaaS lab app. The reviewed Lab 10 build deployed to
-Stage; the manual installed-app upgrade failed at history-index setup and is
-not yet verified complete. This branch fixes that setup failure.
+Stage and the installed app is upgraded to 1.3.0, including history-index setup.
+The Admin history menu appears only after the Admin UI endpoint is published.
 Never send real shopper data to the public capture service.
 
 ## Local checks
@@ -49,6 +49,9 @@ Stage rollout:
    `unique: true` for them. The history lookup index remains
    `customerKey: 1, eventAt: -1, _id: -1`. Setup failures log only the fixed
    phase/category and a valid HTTP status, never raw errors or credentials.
+   After the first deployment that publishes `commerce/backend-ui/2`, use
+   **Stores > Configuration > Adobe Services > Admin UI SDK > Refresh
+   registrations**; an unchanged app version does not create an upgrade plan.
 3. Verify the signature-validated private event route and actual binding of the
    stable event ID, provider/code and subscribed customer `id`. The source uses
    only the explicit `__ow_headers` contract, not guessed fallback paths.

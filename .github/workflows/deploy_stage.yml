@@ -146,4 +146,5 @@ jobs:
         with:
           os: ubuntu-latest
           command: deploy
-          noPublish: true
+          # Commerce discovers the Admin UI from the published workspace endpoints.
+          noPublish: false
