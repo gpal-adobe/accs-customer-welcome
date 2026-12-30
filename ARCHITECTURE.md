@@ -6,9 +6,8 @@ SaaS, App Builder Runtime Node 26, existing six-stage notifier. The Checkout
 Starter Kit is a pattern reference; runtime imports stay inside this app or use
 published Adobe packages. No code imports a sibling checkout app.
 
-The reviewed Lab 10 build deployed to Stage, but its manual installed-app upgrade
-failed at history-index setup. The setup fix must still pass the protected release
-flow and installation verification. A deployment
+The reviewed Lab 10 build is deployed to Stage and the installed app is upgraded
+to 1.3.0, including history-index setup. A deployment
 must explicitly set `WELCOME_DELIVERY_ENABLED=true` only after verifying the
 signature-validated event path and `__ow_headers` mapping described below.
 Default disabled is a deliberate fail-closed rollout change, not a legacy-send

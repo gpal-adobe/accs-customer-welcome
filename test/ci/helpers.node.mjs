@@ -75,6 +75,16 @@ test('deployment supplies the IMS org separately from the numeric Console org', 
   }
 });
 
+test('every app extension is declared for installation and published by the Stage deployment', () => {
+  const extensionIds = (file, pattern) => [...readFileSync(file, 'utf8').matchAll(pattern)].map((match) => match[1]).sort();
+  const configured = extensionIds('app.config.yaml', /^ {2}(commerce\/[\w/-]+):$/gm);
+  assert.ok(configured.includes('commerce/backend-ui/2'));
+  assert.deepEqual(extensionIds('install.yaml', /^ {2}- extensionPointId: (\S+)$/gm), configured);
+  const deploy = readFileSync('.github/workflows/deploy_stage.yml', 'utf8').split('      - name: Deploy\n')[1];
+  assert.match(deploy, /^ {10}noPublish: false$/m);
+  assert.match(readFileSync('.github/workflows/deploy_prod.yml', 'utf8'), /^ {10}noPublish: true$/m);
+});
+
 test('published AIO config resolves escaped IMS-org env mapping and the actual preflight denies mismatches', () => {
   const script = 'const config = require("@adobe/aio-lib-core-config"); process.stdout.write(JSON.stringify(config.get("project.org", "env")));';
   const env = { AIO_PROJECT_ORG_ID: '123' };

@@ -94,6 +94,13 @@ compares the resolved IMS org to the already validated `WELCOME_IMS_ORG_ID`
 without printing values. Production carries the equivalent mapping but remains
 unconditionally disabled. Never skip the upgrade hook to hide an org mismatch.
 
+Stage deploys with `noPublish: false`. Publishing merges the app's extension
+endpoints into the Stage workspace registration; it does not force-overwrite
+existing entries or submit the app to Exchange review. Commerce finds the Admin UI
+through the `commerce/backend-ui/2` endpoint, so `--no-publish` leaves a newly added
+menu undiscoverable even when its actions, web assets and upgrade all succeed.
+Publishing uses the numeric `AIO_PROJECT_ORG_ID`. Production keeps `noPublish: true`.
+
 Stage's OAuth scope list must include `adobeio.abdata.read`,
 `adobeio.abdata.write`, and `adobeio.abdata.manage` for Database Storage, in addition
 to the credential's other required scopes. Use comma-separated identifiers for
