@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 vi.mock('@adobe/aio-commerce-lib-app', () => ({ getCommerceClient: vi.fn() }));
-vi.mock('@adobe/aio-commerce-sdk/auth', () => ({ forwardImsAuthProviderFromRequest: vi.fn() }));
 vi.mock('@adobe/aio-commerce-lib-admin-ui/api', async importOriginal => ({
   ...await importOriginal(), getAdminUiPermissionClient: vi.fn(),
 }));
@@ -9,7 +8,6 @@ vi.mock('../src/commerce-extensibility-1/lib/storage.js', async importOriginal =
   return { ...actual, openDatabase: vi.fn() };
 });
 import { getCommerceClient } from '@adobe/aio-commerce-lib-app';
-import { forwardImsAuthProviderFromRequest } from '@adobe/aio-commerce-sdk/auth';
 import { getAdminUiPermissionClient } from '@adobe/aio-commerce-lib-admin-ui/api';
 import { openDatabase, COLLECTIONS } from '../src/commerce-extensibility-1/lib/storage.js';
 import { main } from '../src/commerce-backend-ui-2/actions/delivery-history/index.js';
@@ -28,7 +26,6 @@ describe('protected history action', () => {
     memory = memoryStorage();
     openDatabase.mockResolvedValue(memory.db);
     getCommerceClient.mockResolvedValue({});
-    forwardImsAuthProviderFromRequest.mockReturnValue({});
     requirePermission = vi.fn().mockResolvedValue(undefined);
     getAdminUiPermissionClient.mockReturnValue({ require: requirePermission });
   });
@@ -36,7 +33,7 @@ describe('protected history action', () => {
   it('checks caller permissions before querying, and returns explicit no-history success', async () => {
     expect(await main(input())).toMatchObject({ statusCode: 200, body: { attempts: [], nextCursor: null } });
     expect(requirePermission).toHaveBeenCalledTimes(1);
-    expect(forwardImsAuthProviderFromRequest).toHaveBeenCalledWith(input());
+    expect(getCommerceClient.mock.calls[0][0].getAccessToken()).toBe('test-token');
     expect(memory.db.close).toHaveBeenCalledTimes(1);
   });
   it.each(['missing', 'wrong-org', 'method', 'id', 'filter'])('rejects invalid %s before storage', async mode => {
